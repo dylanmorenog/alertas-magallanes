@@ -1,10 +1,30 @@
 // Carga y evalúa el pronóstico para las páginas (`/` y `/mensaje`). Las dos lo obtienen con
 // esta misma función, así que no pueden mostrar cosas distintas.
+//
+// Las mediciones de la UNAM van aparte (cargarMediciones) y solo las pide `/`: así
+// `/mensaje`, que se arma en cada visita, no descarga los CSV, y el mensaje de Facebook no
+// puede depender de ellas.
 
 import { obtenerPronosticoConFecha } from "./open-meteo.ts";
 import { escenarioDeEjemplo, pronosticoDeEjemplo, type Escenario } from "./ejemplos.ts";
 import { evaluarPronostico, type DiaEvaluado } from "./resumen.ts";
 import { fechaEnMexico } from "./tiempo.ts";
+import { obtenerArchivosUnam } from "./unam.ts";
+import { resumirMediciones, SIN_MEDICIONES, type MedicionesMuelle } from "./mediciones.ts";
+
+// Al revés que cargarPronostico, nunca lanza un error. Si Open-Meteo falla, conviene que la
+// regeneración falle para que Next siga sirviendo la última página buena; pero si solo
+// falla la UNAM, el pronóstico (lo importante) debe publicarse igual, sin esta sección.
+// Cada archivo ya se cuida solo (obtenerArchivosUnam); este try/catch es por si un error
+// inesperado en los cálculos tumbara la página entera.
+export async function cargarMediciones(): Promise<MedicionesMuelle> {
+  try {
+    return resumirMediciones(await obtenerArchivosUnam());
+  } catch (error) {
+    console.error(`UNAM: no se pudieron calcular las mediciones: ${error instanceof Error ? error.message : error}`);
+    return SIN_MEDICIONES;
+  }
+}
 
 export type PronosticoCargado = {
   dias: DiaEvaluado[];

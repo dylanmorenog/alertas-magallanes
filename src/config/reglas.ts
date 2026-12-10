@@ -313,6 +313,26 @@ export const HORAS_CAMBIO_PRESION = 24;
 // UptimeRobot (una prueba lo revisa).
 export const MUELLE = {
   titulo: "Ahora en el muelle (medido por la UNAM)",
+  // Sin punto final: la hora ya termina en "a.m." o "p.m." (ver hora12).
+  medidoA: (hora: string) => `Medido a las ${hora}`,
   sinDatosRecientes: "Sin datos recientes de la estación",
-  credito: "Datos: Servicio Mareográfico Nacional, Instituto de Geofísica, UNAM",
+  // Para que nadie piense que el color de arriba ya tomó en cuenta estas mediciones.
+  soloInforma: "Estas mediciones no cambian la respuesta de arriba, que sale del pronóstico.",
+  sinDato: "sin dato",
+  viento: "Viento",
+  vientoDel: (rumbo: string) => `del ${rumbo}`, // de dónde viene
+  racha: `Racha más fuerte (últimas ${HORAS_RACHA_MAX} h)`,
+  presion: `Presión (cambio en ${HORAS_CAMBIO_PRESION} h)`,
+  presionCambio: (hpa: string, subio: boolean) => `${subio ? "subió" : "bajó"} ${hpa} hPa`,
+  presionIgual: "sin cambio",
+  lluvia: "Lluvia de hoy",
+  mar: "Nivel del mar",
+  marDiferencia: (cm: string, alto: boolean) => `${cm} cm más ${alto ? "alto" : "bajo"} que la marea pronosticada`,
+  marIgual: "igual a la marea pronosticada",
+  // Se muestra como "Datos: <enlace>Servicio Mareográfico…</enlace>", igual que Open-Meteo.
+  credito: {
+    prefijo: "Datos:",
+    nombre: "Servicio Mareográfico Nacional, Instituto de Geofísica, UNAM",
+    url: "https://www.mareografico.unam.mx/",
+  },
 };

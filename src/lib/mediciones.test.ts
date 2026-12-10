@@ -5,13 +5,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { COLUMNAS, leerCsv, serie, type Lectura, type Tabla } from "./unam.ts";
+import { COLUMNAS, leerCsv, serie, type ArchivosUnam, type Lectura, type Tabla } from "./unam.ts";
 import {
   cambioDesde,
   delDia,
   desviacionesMarCm,
   enLosUltimos,
   esReciente,
+  filasDelMuelle,
   lecturaMasCercana,
   maximo,
   minimo,
@@ -20,8 +21,11 @@ import {
   redondear,
   resumirMediciones,
   rumbo,
-  type ArchivosUnam,
+  SIN_MEDICIONES,
+  type MedicionesMuelle,
 } from "./mediciones.ts";
+import { MUELLE, RESPUESTA_GENERAL } from "../config/reglas.ts";
+import { hora12 } from "./tiempo.ts";
 
 const DIA = join(import.meta.dirname, "..", "..", "datos", "unam", "2026-12-07");
 const tabla = (archivo: keyof typeof COLUMNAS): Tabla =>
@@ -206,4 +210,69 @@ test("redondeo a un decimal", () => {
   assert.equal(redondear(-16.23), -16.2);
   assert.equal(redondear(0.1 + 0.2), 0.3);
   assert.equal(redondear(1.05), 1.1);
+});
+
+// --- Textos para la página ---
+
+const DEL_7_DIC: MedicionesMuelle = {
+  rachaMaxKmh: 62.6,
+  direccionViento: "noroeste",
+  cambioPresionHpa: 6.1,
+  lluviaHoyMm: 0,
+  desviacionMarCm: -16.2,
+  ultimoDato: new Date("2026-12-08T02:12:00Z"),
+};
+
+test("filas de la sección con los valores del 7 dic", () => {
+  assert.deepEqual(filasDelMuelle(DEL_7_DIC), [
+    { etiqueta: "Viento", valor: "del noroeste" },
+    { etiqueta: "Racha más fuerte (últimas 3 h)", valor: "62.6 km/h" },
+    { etiqueta: "Presión (cambio en 24 h)", valor: "subió 6.1 hPa" },
+    { etiqueta: "Lluvia de hoy", valor: "0 mm" },
+    { etiqueta: "Nivel del mar", valor: "16 cm más bajo que la marea pronosticada" },
+  ]);
+});
+
+test("presión que baja, mar más alto y valores en cero", () => {
+  const valores = (m: Partial<MedicionesMuelle>) => filasDelMuelle({ ...DEL_7_DIC, ...m }).map((f) => f.valor);
+  assert.equal(valores({ cambioPresionHpa: -2.35 })[2], "bajó 2.4 hPa");
+  assert.equal(valores({ cambioPresionHpa: 0 })[2], "sin cambio");
+  assert.equal(valores({ desviacionMarCm: 12.6 })[4], "13 cm más alto que la marea pronosticada");
+  // −0.4 cm se redondea a 0: no se dice "0 cm más bajo".
+  assert.equal(valores({ desviacionMarCm: -0.4 })[4], "igual a la marea pronosticada");
+});
+
+test("lo que falta dice «sin dato», sin quitar la fila", () => {
+  const filas = filasDelMuelle(SIN_MEDICIONES);
+  assert.equal(filas.length, 5);
+  for (const fila of filas) assert.equal(fila.valor, MUELLE.sinDato);
+});
+
+// Contrato con UptimeRobot (ver monitores.test.ts y e2e/monitores.spec.ts): los monitores
+// buscan sus textos en TODA la página; si la sección de la UNAM los dijera, avisarían
+// aunque el encabezado no lo diga. Se revisa todo lo que la sección puede mostrar.
+test("la sección de la UNAM no contiene los textos vigilados por los monitores", () => {
+  const vigilados = [RESPUESTA_GENERAL.rojo, RESPUESTA_GENERAL.rojoPosible, RESPUESTA_GENERAL.sinDatos];
+  const muestras: Partial<MedicionesMuelle>[] = [{}, { cambioPresionHpa: -3, desviacionMarCm: 20 }, { cambioPresionHpa: 0, desviacionMarCm: 0 }];
+  const textos = [
+    MUELLE.titulo,
+    MUELLE.medidoA("8:12 p.m."),
+    MUELLE.sinDatosRecientes,
+    MUELLE.soloInforma,
+    `${MUELLE.credito.prefijo} ${MUELLE.credito.nombre}`,
+    ...[...muestras.map((m) => ({ ...DEL_7_DIC, ...m })), SIN_MEDICIONES].flatMap((m) =>
+      filasDelMuelle(m).flatMap((f) => [f.etiqueta, f.valor]),
+    ),
+  ];
+  for (const texto of textos) {
+    for (const vigilado of vigilados) {
+      assert.ok(!texto.toLowerCase().includes(vigilado.toLowerCase()), `«${texto}» contiene «${vigilado}»`);
+    }
+  }
+});
+
+test("«Medido a las…» con la hora de México y un solo punto al final", () => {
+  // 02:12 UTC del 8 = 8:12 p.m. del 7 en México.
+  assert.equal(MUELLE.medidoA(hora12(DEL_7_DIC.ultimoDato!)), "Medido a las 8:12 p.m.");
+  assert.equal(MUELLE.medidoA(hora12(new Date("2026-12-10T18:20:00Z"))), "Medido a las 12:20 p.m.");
 });

@@ -2,16 +2,19 @@
 // servidor, así el celular solo descarga el resultado.
 //
 // Orden pensado para quien llega desde Facebook con mala señal: primero la pregunta y su
-// respuesta, luego cuándo se actualizó, qué hacer y, al final, el detalle día por día.
+// respuesta, luego cuándo se actualizó, qué hacer, el detalle día por día y, después, lo
+// que mide ahora la estación de la UNAM en el muelle (solo informa: no mueve el color).
 
-import { cargarPronostico } from "../src/lib/cargar.ts";
+import { cargarMediciones, cargarPronostico } from "../src/lib/cargar.ts";
+import { filasDelMuelle, type MedicionesMuelle } from "../src/lib/mediciones.ts";
 import { explicarRazon, notaUmbralesEnPrueba, respuestaDelDia, type Tono } from "../src/lib/respuesta.ts";
 import { queHacer, respuestaGeneral, type DiaEvaluado, type RespuestaGeneral } from "../src/lib/resumen.ts";
-import { momentoLargo, nombreDelDia } from "../src/lib/tiempo.ts";
+import { hora12, momentoLargo, nombreDelDia } from "../src/lib/tiempo.ts";
 import {
   AVISO_LEGAL,
   CONSEJO_EMERGENCIAS,
   INSTRUCCIONES_INSTALAR,
+  MUELLE,
   NOTA_OLAS,
   PAGINA,
   PREGUNTA,
@@ -85,11 +88,45 @@ function Dia({ datos, hoy }: { datos: DiaEvaluado; hoy: string }) {
   );
 }
 
+// Mediciones de la estación de la UNAM. Al celular solo le llegan estos textos, no los CSV
+// (~400 KB): se calcula todo en el servidor. Sin color de alerta: no son el semáforo.
+function Muelle({ mediciones }: { mediciones: MedicionesMuelle }) {
+  return (
+    <section className="muelle">
+      <h2>{MUELLE.titulo}</h2>
+      {mediciones.ultimoDato === null ? (
+        <p className="nota">{MUELLE.sinDatosRecientes}</p>
+      ) : (
+        <>
+          <p className="medido">{MUELLE.medidoA(hora12(mediciones.ultimoDato))}</p>
+          <dl>
+            {filasDelMuelle(mediciones).map((fila) => (
+              <div key={fila.etiqueta}>
+                <dt>{fila.etiqueta}</dt>
+                <dd>{fila.valor}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+      <p className="solo-informa">{MUELLE.soloInforma}</p>
+      <p className="credito">
+        {MUELLE.credito.prefijo} <a href={MUELLE.credito.url}>{MUELLE.credito.nombre}</a>
+      </p>
+    </section>
+  );
+}
+
 export default async function Pagina() {
   const notaEnPrueba = notaUmbralesEnPrueba();
   // `generadoEn` es de cuándo son los datos (comparten caché con /mensaje), no la hora de
   // la visita: así "Actualizado" nunca dice que la página es más reciente de lo que es.
-  const { dias, hoy, generadoEn, ejemplo } = await cargarPronostico();
+  // Las dos fuentes se piden en paralelo: la UNAM no agrega espera. cargarMediciones nunca
+  // falla; cargarPronostico sí, a propósito (ver el comentario de `revalidate`).
+  const [{ dias, hoy, generadoEn, ejemplo }, mediciones] = await Promise.all([
+    cargarPronostico(),
+    cargarMediciones(),
+  ]);
 
   const general = respuestaGeneral(dias, hoy);
   // Consejos según las alertas de cualquiera de los días: prepararse antes sirve.
@@ -147,6 +184,8 @@ export default async function Pagina() {
             ))}
           </div>
         </section>
+
+        <Muelle mediciones={mediciones} />
 
         <section className="contactos" id="emergencias">
           <h2>{PAGINA.emergencias}</h2>

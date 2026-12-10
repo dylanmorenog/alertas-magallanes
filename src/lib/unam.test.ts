@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COLUMNAS, leerCsv, leerHoraUtc, leerNumero, serie } from "./unam.ts";
-import { MUELLE, RESPUESTA_GENERAL } from "../config/reglas.ts";
 
 const DATOS = join(import.meta.dirname, "..", "..", "datos", "unam");
 const leer = (dia: string, archivo: string) => readFileSync(join(DATOS, dia, `data-37_${archivo}.csv`), "utf8");
@@ -118,14 +117,3 @@ test("milimetros del 9 dic: la acumulada vacía (solo viene cada hora) no truena
   assert.ok(acumulada.length > 0 && acumulada.length < tabla.filas.length);
 });
 
-// Contrato con UptimeRobot (ver monitores.test.ts y e2e/monitores.spec.ts): los monitores
-// buscan estos textos en toda la página; si la sección de la UNAM los dijera, avisarían
-// aunque el encabezado no lo diga.
-test("los textos de la sección de la UNAM no contienen los textos vigilados por los monitores", () => {
-  const vigilados = [RESPUESTA_GENERAL.rojo, RESPUESTA_GENERAL.rojoPosible, RESPUESTA_GENERAL.sinDatos];
-  for (const texto of Object.values(MUELLE)) {
-    for (const vigilado of vigilados) {
-      assert.ok(!texto.toLowerCase().includes(vigilado.toLowerCase()), `«${texto}» contiene «${vigilado}»`);
-    }
-  }
-});

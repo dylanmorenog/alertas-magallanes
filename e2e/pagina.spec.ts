@@ -2,7 +2,7 @@
 // estas pruebas revisan dónde y cómo se muestra la respuesta, no qué dice el pronóstico.
 
 import { expect, test } from "@playwright/test";
-import { AVISO_LEGAL, DESCRIPCION_SITIO, NIVELES_DIA, PAGINA, PREGUNTA, RESPUESTA_GENERAL } from "../src/config/reglas.ts";
+import { AVISO_LEGAL, DESCRIPCION_SITIO, MUELLE, NIVELES_DIA, PAGINA, PREGUNTA, RESPUESTA_GENERAL } from "../src/config/reglas.ts";
 import { URL_PUBLICA } from "../src/config/sitio.ts";
 
 // Todos los títulos posibles de la respuesta general (los valores de texto, no las funciones).
@@ -91,3 +91,28 @@ for (const pantalla of [null, { width: 360, height: 640 }]) {
     await expect(page.getByText(AVISO_LEGAL)).toHaveCount(1);
   });
 }
+
+// Mediciones de la UNAM. Con datos reales no se sabe qué va a medir la estación (ni si va a
+// responder), así que se revisa la estructura: la sección aparece siempre, con sus datos o
+// con el aviso de que no hay recientes, y siempre con el crédito.
+test("la sección del muelle aparece con datos o con el aviso, y con el crédito", async ({ page }) => {
+  await page.goto("/");
+  const muelle = page.locator("section.muelle");
+
+  await expect(muelle.locator("h2")).toHaveText(MUELLE.titulo);
+  await expect(muelle.getByText(MUELLE.soloInforma)).toBeVisible();
+  await expect(muelle.getByRole("link", { name: MUELLE.credito.nombre })).toHaveAttribute("href", MUELLE.credito.url);
+
+  const filas = muelle.locator("dl > div");
+  if ((await muelle.getByText(MUELLE.sinDatosRecientes).count()) > 0) {
+    await expect(filas).toHaveCount(0);
+  } else {
+    await expect(muelle.locator(".medido")).toHaveText(/^Medido a las \d{1,2}:\d{2} [ap]\.m\.$/);
+    await expect(filas).toHaveCount(5);
+  }
+
+  // Va después del detalle día por día y antes de Emergencias.
+  const orden = await page.locator("main h2").allTextContents();
+  expect(orden.indexOf(MUELLE.titulo)).toBe(orden.indexOf(PAGINA.diaPorDia) + 1);
+  expect(orden.indexOf(PAGINA.emergencias)).toBe(orden.indexOf(MUELLE.titulo) + 1);
+});

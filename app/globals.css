@@ -216,6 +216,42 @@ a {
   gap: 0.75rem;
 }
 
+/* Mediciones de la UNAM: borde gris y sin íconos de color, para que no se confundan con
+   el semáforo. Cada dato en su renglón: etiqueta arriba, valor abajo y en negritas (en un
+   celular de 360 px, dos columnas apretarían los textos largos). */
+.muelle {
+  border: 2px solid #ccc;
+  border-radius: 0.75rem;
+  padding: 0.25rem 1rem 0.75rem;
+}
+
+.muelle dl {
+  margin: 0.5rem 0;
+}
+
+.muelle dl div {
+  padding: 0.35rem 0;
+  border-top: 1px solid #eee;
+}
+
+.muelle dt {
+  color: var(--suave);
+  font-size: 1rem;
+}
+
+.muelle dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.muelle .medido,
+.muelle .solo-informa,
+.muelle .credito {
+  color: var(--suave);
+  font-size: 1rem;
+  margin: 0.25rem 0;
+}
+
 /* Datos de ejemplo (solo en desarrollo): fija arriba para que salga en cualquier captura. */
 .franja-ejemplo {
   position: sticky;

@@ -13,6 +13,11 @@
 // Parser propio y no una librería: el formato es simple (sin comillas ni comas dentro de
 // las celdas) y así el proyecto no suma dependencias.
 
+import { SEGUNDOS_CACHE } from "./open-meteo.ts";
+import { URLS_UNAM } from "../config/reglas.ts";
+
+const TIEMPO_MAXIMO_MS = 10_000;
+
 export type Fila = { tiempo: Date; valores: (number | null)[] };
 // `columnas` no incluye "Tiempo": `valores[i]` corresponde a `columnas[i]`.
 export type Tabla = { columnas: string[]; filas: Fila[] };
@@ -90,4 +95,48 @@ export function serie(tabla: Tabla, columna: string): Lectura[] {
     const valor = fila.valores[i];
     return valor === null || valor === undefined ? [] : [{ tiempo: fila.tiempo, valor }];
   });
+}
+
+// --- Descarga ---
+
+// Un CSV ya leído y la hora en que se descargó. null: no se pudo descargar o leer.
+export type ArchivoUnam = { tabla: Tabla; descargadoEn: Date };
+export type ArchivosUnam = Record<keyof typeof URLS_UNAM, ArchivoUnam | null>;
+
+// Descarga y lee un CSV. Si algo falla (red, tiempo agotado, respuesta distinta de 200 o
+// formato cambiado), devuelve null y lo deja en el registro del servidor: ese dato no se
+// muestra y todo lo demás sigue. Por eso el Promise.all de abajo nunca falla completo.
+//
+// Usa la misma caché de Next que Open-Meteo (SEGUNDOS_CACHE): la UNAM se consulta como
+// mucho una vez cada 25 minutos por archivo. Next solo guarda respuestas 200 y de menos de
+// 2 MB; el archivo más grande (metros) pesa ~320 KB.
+async function descargarCsv(url: string, columnas: readonly string[]): Promise<ArchivoUnam | null> {
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
+      next: { revalidate: SEGUNDOS_CACHE },
+    });
+    if (!res.ok) throw new Error(`respondió ${res.status}`);
+    const tabla = leerCsv(await res.text(), columnas);
+    // La hora de la respuesta (encabezado `Date`), no la de ahora: si vino de la caché de
+    // Next, el archivo es de entonces, y con esa hora se decide si un dato es reciente.
+    const fecha = new Date(res.headers.get("date") ?? "");
+    return { tabla, descargadoEn: Number.isNaN(fecha.getTime()) ? new Date() : fecha };
+  } catch (error) {
+    console.error(`UNAM: no se pudo leer ${url}: ${error instanceof Error ? error.message : error}`);
+    return null;
+  }
+}
+
+// Los 5 archivos en paralelo. Cada uno exige las columnas que usa la app, así que lo que
+// llega aquí ya trae todas las columnas que mediciones.ts va a pedir.
+export async function obtenerArchivosUnam(): Promise<ArchivosUnam> {
+  const [metros, metrosxsegundo, grados, hectopascales, milimetros] = await Promise.all([
+    descargarCsv(URLS_UNAM.metros, Object.values(COLUMNAS.metros)),
+    descargarCsv(URLS_UNAM.metrosxsegundo, Object.values(COLUMNAS.metrosxsegundo)),
+    descargarCsv(URLS_UNAM.grados, Object.values(COLUMNAS.grados)),
+    descargarCsv(URLS_UNAM.hectopascales, Object.values(COLUMNAS.hectopascales)),
+    descargarCsv(URLS_UNAM.milimetros, Object.values(COLUMNAS.milimetros)),
+  ]);
+  return { metros, metrosxsegundo, grados, hectopascales, milimetros };
 }

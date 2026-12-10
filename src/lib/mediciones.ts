@@ -5,13 +5,13 @@
 // Estas mediciones solo informan: nada de aquí lo usan el semáforo ni el mensaje de Facebook.
 
 import { fechaEnMexico } from "./tiempo.ts";
-import { COLUMNAS, serie, type Lectura, type Tabla } from "./unam.ts";
+import { COLUMNAS, serie, type ArchivoUnam, type ArchivosUnam, type Lectura, type Tabla } from "./unam.ts";
 import {
   HORAS_CAMBIO_PRESION,
   HORAS_RACHA_MAX,
   MINUTOS_PROMEDIO_MAR,
   MINUTOS_SIN_DATOS_RECIENTES,
-  type URLS_UNAM,
+  MUELLE,
 } from "../config/reglas.ts";
 
 const MS_POR_MINUTO = 60_000;
@@ -130,10 +130,6 @@ export function esReciente(lectura: Lectura, descargadoEn: Date, minutos: number
 
 // --- Resumen para la página ---
 
-// Un CSV ya leído y la hora en que se descargó. null: no se pudo descargar o leer.
-export type ArchivoUnam = { tabla: Tabla; descargadoEn: Date };
-export type ArchivosUnam = Record<keyof typeof URLS_UNAM, ArchivoUnam | null>;
-
 export type MedicionesMuelle = {
   rachaMaxKmh: number | null; // racha más fuerte de las últimas HORAS_RACHA_MAX horas
   direccionViento: string | null; // "norte", "noroeste"...: de dónde viene
@@ -143,6 +139,16 @@ export type MedicionesMuelle = {
   // El más viejo de los últimos datos que se muestran: la sección no presume estar más al
   // día que su dato más atrasado. null: ningún valor reciente ("Sin datos recientes").
   ultimoDato: Date | null;
+};
+
+// Cuando no se pudo calcular nada: la página muestra "Sin datos recientes de la estación".
+export const SIN_MEDICIONES: MedicionesMuelle = {
+  rachaMaxKmh: null,
+  direccionViento: null,
+  cambioPresionHpa: null,
+  lluviaHoyMm: null,
+  desviacionMarCm: null,
+  ultimoDato: null,
 };
 
 type Medido = { valor: number; ultimoDato: Date };
@@ -205,4 +211,36 @@ export function resumirMediciones(archivos: ArchivosUnam): MedicionesMuelle {
     desviacionMarCm: redondeado(mar),
     ultimoDato,
   };
+}
+
+// --- Textos para la página ---
+
+export type FilaMuelle = { etiqueta: string; valor: string };
+
+// Números como se escriben en México ("62.6"), con un decimal como mucho.
+const numero = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 1 });
+
+// Una fila por variable, en el orden en que se muestran. Lo que falta dice "sin dato" en vez
+// de desaparecer: así se nota que la estación no lo mandó, y no que no lo medimos.
+export function filasDelMuelle(m: MedicionesMuelle): FilaMuelle[] {
+  const oSinDato = (valor: number | null, texto: (valor: number) => string) =>
+    valor === null ? MUELLE.sinDato : texto(valor);
+
+  return [
+    { etiqueta: MUELLE.viento, valor: m.direccionViento === null ? MUELLE.sinDato : MUELLE.vientoDel(m.direccionViento) },
+    { etiqueta: MUELLE.racha, valor: oSinDato(m.rachaMaxKmh, (v) => `${numero.format(v)} km/h`) },
+    {
+      etiqueta: MUELLE.presion,
+      valor: oSinDato(m.cambioPresionHpa, (v) => (v === 0 ? MUELLE.presionIgual : MUELLE.presionCambio(numero.format(Math.abs(v)), v > 0))),
+    },
+    { etiqueta: MUELLE.lluvia, valor: oSinDato(m.lluviaHoyMm, (v) => `${numero.format(v)} mm`) },
+    // En centímetros enteros: para quien sale a la laguna, 16 y 16.2 cm dicen lo mismo.
+    {
+      etiqueta: MUELLE.mar,
+      valor: oSinDato(m.desviacionMarCm, (v) => {
+        const cm = Math.round(v);
+        return cm === 0 ? MUELLE.marIgual : MUELLE.marDiferencia(String(Math.abs(cm)), cm > 0);
+      }),
+    },
+  ];
 }
