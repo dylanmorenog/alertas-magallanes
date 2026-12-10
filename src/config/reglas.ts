@@ -287,3 +287,32 @@ export const INSTRUCCIONES_INSTALAR =
 export const AVISO_PRONOSTICO_VIEJO =
   `Este pronóstico tiene más de ${HORAS_PRONOSTICO_VIEJO === 1 ? "una hora" : `${HORAS_PRONOSTICO_VIEJO} horas`} ` +
   "y puede haber cambiado. Vuelve a cargar la página cuando tengas señal.";
+
+// Mediciones de la estación mareográfica de la UNAM (estación 37, muelle de Sánchez
+// Magallanes). Por ahora SOLO informan: no mueven el color ni cambian el mensaje de
+// Facebook. Cada archivo es un CSV con ~5 días de lecturas, horas en UTC.
+export const URLS_UNAM = {
+  metros: "https://www.mareografico.unam.mx/estaciones/grdata/data-37_metros.csv", // nivel del mar, cada minuto
+  metrosxsegundo: "https://www.mareografico.unam.mx/estaciones/grdata/data-37_metrosxsegundo.csv", // viento, cada 10 min
+  grados: "https://www.mareografico.unam.mx/estaciones/grdata/data-37_grados.csv", // dirección del viento
+  hectopascales: "https://www.mareografico.unam.mx/estaciones/grdata/data-37_hectopascales.csv", // presión
+  milimetros: "https://www.mareografico.unam.mx/estaciones/grdata/data-37_milimetros.csv", // lluvia
+} as const;
+
+// Si el último dato de un archivo tiene más de esto al descargarlo, no se muestra:
+// "ahora en el muelle" no puede ser una lectura de hace horas.
+export const MINUTOS_SIN_DATOS_RECIENTES = 60;
+// El nivel del mar se promedia en esta ventana para suavizar las olas y el ruido del sensor.
+export const MINUTOS_PROMEDIO_MAR = 30;
+// Racha más fuerte de las últimas horas (no solo la última lectura, que puede tocar en calma).
+export const HORAS_RACHA_MAX = 3;
+// La presión que baja rápido anuncia mal tiempo; se compara con la de hace este tiempo.
+export const HORAS_CAMBIO_PRESION = 24;
+
+// Textos de la sección. Ninguno puede contener los textos que vigilan los monitores de
+// UptimeRobot (una prueba lo revisa).
+export const MUELLE = {
+  titulo: "Ahora en el muelle (medido por la UNAM)",
+  sinDatosRecientes: "Sin datos recientes de la estación",
+  credito: "Datos: Servicio Mareográfico Nacional, Instituto de Geofísica, UNAM",
+};
