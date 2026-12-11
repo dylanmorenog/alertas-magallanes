@@ -336,3 +336,20 @@ export const MUELLE = {
     url: "https://www.mareografico.unam.mx/",
   },
 };
+
+// Notificaciones push. Se avisa UNA vez, cuando la respuesta general pasa a "Sí, viene mal
+// tiempo" (rojo confiable). "Posible mal tiempo" no avisa: es rojo solo en los días que
+// pueden cambiar, y avisar de algo que puede no pasar enseña a ignorar las alertas.
+//
+// Antirrebote: el pronóstico se recalcula cada 15 minutos y puede bajar a amarillo y volver
+// a rojo varias veces el mismo día. Si el rojo se fue y volvió en menos de estas horas, no
+// se avisa otra vez: es el mismo mal tiempo.
+export const HORAS_ANTIRREBOTE = 6;
+
+// Ninguno puede contener los textos que vigilan los monitores de UptimeRobot (una prueba
+// lo revisa): si el botón o la página de privacidad los mostraran, el monitor se activaría.
+export const AVISO_PUSH = {
+  titulo: "Alerta roja en Magallanes",
+  // Va después del motivo de la página ("Olas muy fuertes; lo peor, hoy.").
+  tocaParaVer: "Toca para ver qué hacer.",
+};

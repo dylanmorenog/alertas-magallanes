@@ -24,7 +24,8 @@ import {
   SIN_MEDICIONES,
   type MedicionesMuelle,
 } from "./mediciones.ts";
-import { MUELLE, RESPUESTA_GENERAL } from "../config/reglas.ts";
+import { MUELLE } from "../config/reglas.ts";
+import { textoVigiladoEn } from "./vigilados.ts";
 import { hora12 } from "./tiempo.ts";
 
 const DIA = join(import.meta.dirname, "..", "..", "datos", "unam", "2026-12-07");
@@ -252,7 +253,6 @@ test("lo que falta dice «sin dato», sin quitar la fila", () => {
 // buscan sus textos en TODA la página; si la sección de la UNAM los dijera, avisarían
 // aunque el encabezado no lo diga. Se revisa todo lo que la sección puede mostrar.
 test("la sección de la UNAM no contiene los textos vigilados por los monitores", () => {
-  const vigilados = [RESPUESTA_GENERAL.rojo, RESPUESTA_GENERAL.rojoPosible, RESPUESTA_GENERAL.sinDatos];
   const muestras: Partial<MedicionesMuelle>[] = [{}, { cambioPresionHpa: -3, desviacionMarCm: 20 }, { cambioPresionHpa: 0, desviacionMarCm: 0 }];
   const textos = [
     MUELLE.titulo,
@@ -264,11 +264,7 @@ test("la sección de la UNAM no contiene los textos vigilados por los monitores"
       filasDelMuelle(m).flatMap((f) => [f.etiqueta, f.valor]),
     ),
   ];
-  for (const texto of textos) {
-    for (const vigilado of vigilados) {
-      assert.ok(!texto.toLowerCase().includes(vigilado.toLowerCase()), `«${texto}» contiene «${vigilado}»`);
-    }
-  }
+  for (const texto of textos) assert.equal(textoVigiladoEn(texto), null, `«${texto}»`);
 });
 
 test("«Medido a las…» con la hora de México y un solo punto al final", () => {
