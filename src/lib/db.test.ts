@@ -1,8 +1,9 @@
-// Acceso a la base de datos, con una conexión falsa que anota cada consulta. No prueba el
-// SQL contra un Postgres real (eso necesita una base): prueba el orden de la transacción,
-// que los datos viajen como parámetros y la conversión de filas.
+// Acceso a la base de datos, contra PostgreSQL de verdad (PGlite, en memoria) con las
+// migraciones del repositorio aplicadas. Dos pruebas al final usan una conexión falsa para
+// lo que una base real no puede simular: el orden exacto de la transacción y una conexión
+// que se cae a la mitad.
 
-import { test } from "node:test";
+import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   borrarSuscripcion,
@@ -12,126 +13,177 @@ import {
   guardarSuscripcion,
   listarSuscripciones,
   type ConexionApartada,
+  type Consultor,
 } from "./db.ts";
-import { ESTADO_INICIAL, type EstadoAviso } from "./avisos.ts";
+import { decidirAviso, ESTADO_INICIAL, type EstadoAviso, type Situacion } from "./avisos.ts";
+import { postgresMigrado, type PostgresDePrueba } from "./postgres-de-prueba.ts";
 
-type Consulta = { texto: string; valores?: unknown[] };
+let pg: PostgresDePrueba;
+let db: Consultor;
 
-// Conexión falsa: anota las consultas y responde con `filas` según el inicio del SQL.
-function conexionFalsa(respuestas: Record<string, Record<string, unknown>[]> = {}) {
-  const consultas: Consulta[] = [];
+before(async () => {
+  pg = await postgresMigrado();
+  db = pg.conexion;
+});
+after(() => pg.cerrar());
+
+// Cada prueba empieza sin suscripciones y con el estado inicial.
+beforeEach(async () => {
+  await db.query("TRUNCATE suscripciones");
+  await db.query("UPDATE estado_aviso SET en_rojo = false, salio_de_rojo_en = NULL, ultimo_aviso_en = NULL");
+});
+
+const suscripcion = (n: number) => ({
+  endpoint: `https://fcm.googleapis.com/fcm/send/celular-${n}`,
+  p256dh: `BNcRdreALRFX-${n}`,
+  auth: `tBHItJI5svbpez7K-${n}`,
+});
+
+const leerEstado = async () => estadoDesdeFila((await db.query("SELECT * FROM estado_aviso")).rows[0]);
+
+// --- Suscripciones ---
+
+test("guardar y listar suscripciones, en el orden en que llegaron", async () => {
+  await guardarSuscripcion(db, suscripcion(1));
+  await guardarSuscripcion(db, suscripcion(2));
+  assert.deepEqual(await listarSuscripciones(db), [suscripcion(1), suscripcion(2)]);
+});
+
+test("el mismo navegador otra vez: actualiza sus llaves, no se duplica y conserva su fecha de alta", async () => {
+  await guardarSuscripcion(db, suscripcion(1));
+  const [antes] = (await db.query("SELECT creada_en FROM suscripciones")).rows;
+  await guardarSuscripcion(db, { ...suscripcion(1), p256dh: "llave-nueva", auth: "auth-nueva" });
+
+  assert.deepEqual(await listarSuscripciones(db), [{ ...suscripcion(1), p256dh: "llave-nueva", auth: "auth-nueva" }]);
+  const [despues] = (await db.query("SELECT creada_en FROM suscripciones")).rows;
+  assert.deepEqual(despues?.creada_en, antes?.creada_en);
+});
+
+test("un endpoint con SQL adentro se guarda como texto y no ejecuta nada", async () => {
+  const malicioso = { ...suscripcion(1), endpoint: "https://x/'); DROP TABLE suscripciones; --" };
+  await guardarSuscripcion(db, malicioso);
+  assert.deepEqual(await listarSuscripciones(db), [malicioso]); // la tabla sigue ahí, con el texto tal cual
+});
+
+test("la base rechaza datos más largos de lo permitido", async () => {
+  await assert.rejects(guardarSuscripcion(db, { ...suscripcion(1), endpoint: `https://x/${"a".repeat(2048)}` }), /check/i);
+  await assert.rejects(guardarSuscripcion(db, { ...suscripcion(1), auth: "a".repeat(65) }), /check/i);
+  assert.deepEqual(await listarSuscripciones(db), []);
+});
+
+test("dar de baja: dice si existía, y dar de baja dos veces no es error", async () => {
+  await guardarSuscripcion(db, suscripcion(1));
+  assert.equal(await borrarSuscripcion(db, suscripcion(1).endpoint), true);
+  assert.equal(await borrarSuscripcion(db, suscripcion(1).endpoint), false);
+  assert.deepEqual(await listarSuscripciones(db), []);
+});
+
+test("borrar varias vencidas de una vez; las demás se quedan", async () => {
+  for (const n of [1, 2, 3]) await guardarSuscripcion(db, suscripcion(n));
+  const vencidas = [suscripcion(1).endpoint, suscripcion(3).endpoint, "https://no-existe"];
+  assert.equal(await borrarSuscripciones(db, vencidas), 2);
+  assert.deepEqual(await listarSuscripciones(db), [suscripcion(2)]);
+  assert.equal(await borrarSuscripciones(db, []), 0);
+});
+
+// --- Estado de los avisos ---
+
+test("recién migrada, la base tiene el estado inicial (nunca se ha avisado)", async () => {
+  assert.deepEqual(await leerEstado(), ESTADO_INICIAL);
+});
+
+test("solo puede haber una fila de estado", async () => {
+  await assert.rejects(db.query("INSERT INTO estado_aviso (id) VALUES (2)"), /check/i);
+  await assert.rejects(db.query("INSERT INTO estado_aviso (id) VALUES (1)"), /duplicate key|llave duplicada/i);
+});
+
+test("conEstadoAviso guarda el estado nuevo, con sus fechas, y devuelve el resultado", async () => {
+  const nuevo: EstadoAviso = {
+    enRojo: false,
+    salioDeRojoEn: new Date("2026-12-10T15:00:00Z"),
+    ultimoAvisoEn: new Date("2026-12-10T12:00:00Z"),
+  };
+  const resultado = await conEstadoAviso(pg.pool, async (estado) => {
+    assert.deepEqual(estado, ESTADO_INICIAL);
+    return { estado: nuevo, resultado: 7 };
+  });
+  assert.equal(resultado, 7);
+  assert.deepEqual(await leerEstado(), nuevo);
+});
+
+test("conEstadoAviso: si decidir falla a la mitad, no queda nada guardado (ni lo que escribió)", async () => {
+  await assert.rejects(
+    conEstadoAviso(pg.pool, async (_, conexion) => {
+      await guardarSuscripcion(conexion, suscripcion(9)); // escribe dentro de la transacción...
+      throw new Error("falló el envío"); // ...y falla
+    }),
+    /falló el envío/,
+  );
+  assert.deepEqual(await leerEstado(), ESTADO_INICIAL);
+  assert.deepEqual(await listarSuscripciones(db), []); // el ROLLBACK también deshizo la suscripción
+});
+
+test("pasos 1 y 2 juntos: corridas del cron con el estado guardado en la base", async () => {
+  // Como el cron: cada corrida lee el estado de la base, decide y guarda.
+  const corridas: [string, Situacion][] = [
+    ["08:00", "otro"],
+    ["08:15", "rojo"],
+    ["08:30", "rojo"],
+    ["10:00", "otro"],
+    ["11:00", "rojo"], // volvió en 1 h: antirrebote
+    ["12:00", "sinDatos"],
+    ["20:00", "otro"],
+    ["23:00", "rojo"], // salió a las 20:00 y volvió a las 23:00: solo 3 h, antirrebote
+  ];
+  const avisos: string[] = [];
+  for (const [hora, situacion] of corridas) {
+    const avisar = await conEstadoAviso(pg.pool, async (estado) => {
+      const decision = decidirAviso(estado, situacion, new Date(`2026-12-10T${hora}:00Z`));
+      return { estado: decision.estado, resultado: decision.avisar };
+    });
+    if (avisar) avisos.push(hora);
+  }
+  assert.deepEqual(avisos, ["08:15"]);
+  assert.deepEqual(await leerEstado(), {
+    enRojo: true,
+    salioDeRojoEn: new Date("2026-12-10T20:00:00Z"),
+    ultimoAvisoEn: new Date("2026-12-10T08:15:00Z"),
+  });
+});
+
+// --- Con conexión falsa: lo que una base real no puede simular ---
+
+function conexionFalsa(fallaRollback = false) {
+  const pasos: string[] = [];
   let liberada = 0;
   const conexion: ConexionApartada = {
-    async query(texto, valores) {
-      consultas.push({ texto, valores });
-      const clave = Object.keys(respuestas).find((inicio) => texto.trim().startsWith(inicio));
-      return { rows: clave ? respuestas[clave]! : [] };
+    async query(texto) {
+      const paso = texto.trim().split(/\s+/)[0]!;
+      if (fallaRollback && paso === "ROLLBACK") throw new Error("conexión perdida");
+      pasos.push(texto.includes("FOR UPDATE") ? "SELECT … FOR UPDATE" : paso);
+      return { rows: [] };
     },
     release() {
       liberada++;
     },
   };
-  return {
-    conexion,
-    pool: { connect: async () => conexion },
-    consultas,
-    // Solo la palabra inicial de cada consulta: BEGIN, SELECT, INSERT...
-    pasos: () => consultas.map((c) => c.texto.trim().split(/\s+/)[0]),
-    liberada: () => liberada,
-  };
+  return { pool: { connect: async () => conexion }, pasos, liberada: () => liberada };
 }
 
-const SUSCRIPCION = {
-  endpoint: "https://fcm.googleapis.com/fcm/send/abc'; DROP TABLE suscripciones; --",
-  p256dh: "BNcRdreALRFX",
-  auth: "tBHItJI5svbpez7KI4CCXg",
-};
-
-// --- Suscripciones ---
-
-test("guardar una suscripción: los datos van como parámetros, nunca dentro del SQL", async () => {
-  const db = conexionFalsa();
-  await guardarSuscripcion(db.conexion, SUSCRIPCION);
-  const [consulta] = db.consultas;
-  assert.deepEqual(consulta?.valores, [SUSCRIPCION.endpoint, SUSCRIPCION.p256dh, SUSCRIPCION.auth]);
-  assert.ok(!consulta?.texto.includes("DROP TABLE"));
-  assert.match(consulta!.texto, /ON CONFLICT \(endpoint\) DO UPDATE/); // mismo navegador: no se duplica
+test("el orden exacto: BEGIN → SELECT … FOR UPDATE → guardar → COMMIT, y libera la conexión", async () => {
+  const falsa = conexionFalsa();
+  await conEstadoAviso(falsa.pool, async (estado) => ({ estado, resultado: null }));
+  assert.deepEqual(falsa.pasos, ["BEGIN", "SELECT … FOR UPDATE", "INSERT", "COMMIT"]);
+  assert.equal(falsa.liberada(), 1);
 });
 
-test("dar de baja dice si existía", async () => {
-  assert.equal(await borrarSuscripcion(conexionFalsa({ DELETE: [{ id: 1 }] }).conexion, "x"), true);
-  assert.equal(await borrarSuscripcion(conexionFalsa().conexion, "x"), false);
-});
-
-test("borrar varias vencidas en una consulta; sin ninguna, no consulta", async () => {
-  const db = conexionFalsa({ DELETE: [{ id: 1 }, { id: 2 }] });
-  assert.equal(await borrarSuscripciones(db.conexion, ["a", "b"]), 2);
-  assert.deepEqual(db.consultas[0]?.valores, [["a", "b"]]);
-
-  const vacia = conexionFalsa();
-  assert.equal(await borrarSuscripciones(vacia.conexion, []), 0);
-  assert.equal(vacia.consultas.length, 0);
-});
-
-test("listar devuelve endpoint y llaves como texto", async () => {
-  const db = conexionFalsa({ SELECT: [{ endpoint: "https://e/1", p256dh: "p", auth: "a" }] });
-  assert.deepEqual(await listarSuscripciones(db.conexion), [{ endpoint: "https://e/1", p256dh: "p", auth: "a" }]);
-});
-
-// --- Estado de los avisos ---
-
-test("fila de la base → estado: fechas como Date, NULL como null", () => {
-  const avisado = new Date("2026-12-10T12:00:00Z");
-  assert.deepEqual(estadoDesdeFila({ en_rojo: true, salio_de_rojo_en: null, ultimo_aviso_en: avisado }), {
-    enRojo: true,
-    salioDeRojoEn: null,
-    ultimoAvisoEn: avisado,
-  });
-  assert.deepEqual(estadoDesdeFila(undefined), ESTADO_INICIAL); // sin fila: estado inicial
-});
-
-test("conEstadoAviso: BEGIN → SELECT … FOR UPDATE → decidir → guardar → COMMIT, y libera la conexión", async () => {
-  const db = conexionFalsa({ SELECT: [{ en_rojo: false, salio_de_rojo_en: null, ultimo_aviso_en: null }] });
-  const nuevo: EstadoAviso = { enRojo: true, salioDeRojoEn: null, ultimoAvisoEn: new Date("2026-12-10T12:00:00Z") };
-  let recibido: EstadoAviso | undefined;
-
-  const resultado = await conEstadoAviso(db.pool, async (estado) => {
-    recibido = estado;
-    return { estado: nuevo, resultado: "avisé" };
-  });
-
-  assert.equal(resultado, "avisé");
-  assert.deepEqual(recibido, ESTADO_INICIAL);
-  assert.deepEqual(db.pasos(), ["BEGIN", "SELECT", "INSERT", "COMMIT"]);
-  assert.match(db.consultas[1]!.texto, /FOR UPDATE/);
-  assert.deepEqual(db.consultas[2]?.valores, [true, null, nuevo.ultimoAvisoEn]);
-  assert.equal(db.liberada(), 1);
-});
-
-test("conEstadoAviso: si decidir falla, ROLLBACK (no se guarda nada), el error sale y la conexión se libera", async () => {
-  const db = conexionFalsa();
+test("si hasta el ROLLBACK falla (conexión caída), sale el error original y la conexión se libera", async () => {
+  const falsa = conexionFalsa(true);
   await assert.rejects(
-    conEstadoAviso(db.pool, async () => {
+    conEstadoAviso(falsa.pool, async () => {
       throw new Error("falló el envío");
     }),
     /falló el envío/,
   );
-  assert.deepEqual(db.pasos(), ["BEGIN", "SELECT", "ROLLBACK"]);
-  assert.equal(db.liberada(), 1);
-});
-
-test("conEstadoAviso: si hasta el ROLLBACK falla, sale el error original", async () => {
-  const db = conexionFalsa();
-  const query = db.conexion.query;
-  db.conexion.query = async (texto, valores) => {
-    if (texto === "ROLLBACK") throw new Error("conexión perdida");
-    return query(texto, valores);
-  };
-  await assert.rejects(
-    conEstadoAviso(db.pool, async () => {
-      throw new Error("falló el envío");
-    }),
-    /falló el envío/,
-  );
-  assert.equal(db.liberada(), 1);
+  assert.equal(falsa.liberada(), 1);
 });

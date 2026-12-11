@@ -1,42 +1,43 @@
-// Migraciones: orden, validación de nombres y que cada una se aplique una sola vez y
-// completa (o nada). Con una conexión falsa; el SQL de cada archivo no se ejecuta aquí.
+// Migraciones: orden y nombres (funciones puras) y su aplicación contra PostgreSQL de
+// verdad (PGlite), cada prueba en una base nueva y vacía.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { aplicarMigraciones, ordenarMigraciones } from "./migraciones.ts";
-import type { ConexionApartada } from "./db.ts";
+import { CARPETA_MIGRACIONES, postgresDePrueba, type PostgresDePrueba } from "./postgres-de-prueba.ts";
 
-const CARPETA = join(import.meta.dirname, "..", "..", "db", "migraciones");
+const delRepositorio = async () => readdir(CARPETA_MIGRACIONES);
+const leerDelRepositorio = (nombre: string) => readFile(join(CARPETA_MIGRACIONES, nombre), "utf8");
 
-function conexionFalsa(aplicadas: string[], fallaCon?: string) {
-  const pasos: string[] = [];
-  let liberada = 0;
-  const conexion: ConexionApartada = {
-    async query(texto, valores) {
-      const sql = texto.trim();
-      if (fallaCon && sql === fallaCon) throw new Error("error de sintaxis");
-      if (sql.startsWith("SELECT pg_advisory")) pasos.push(sql.includes("unlock") ? "unlock" : "lock");
-      else if (sql.startsWith("CREATE TABLE IF NOT EXISTS migraciones")) pasos.push("tabla");
-      else if (sql === "SELECT nombre FROM migraciones") {
-        pasos.push("leer");
-        return { rows: aplicadas.map((nombre) => ({ nombre })) };
-      } else if (sql.startsWith("INSERT INTO migraciones")) pasos.push(`anotar ${valores?.[0]}`);
-      else pasos.push(sql);
-      return { rows: [] };
-    },
-    release() {
-      liberada++;
-    },
-  };
-  return { pool: { connect: async () => conexion }, pasos, liberada: () => liberada };
+// Abre una base vacía, corre la prueba y la cierra aunque la prueba falle.
+async function conBaseVacia(prueba: (pg: PostgresDePrueba) => Promise<void>) {
+  const pg = await postgresDePrueba();
+  try {
+    await prueba(pg);
+  } finally {
+    await pg.cerrar();
+  }
 }
 
-const leer = async (nombre: string) => `-- sql de ${nombre}`;
+const tablas = async (pg: PostgresDePrueba) =>
+  (
+    await pg.conexion.query(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name",
+    )
+  ).rows.map((fila) => fila.table_name);
 
-test("las migraciones del repositorio tienen nombres válidos y empiezan en 001", () => {
-  const ordenadas = ordenarMigraciones(readdirSync(CARPETA));
+const anotadas = async (pg: PostgresDePrueba) =>
+  (await pg.conexion.query("SELECT nombre FROM migraciones ORDER BY nombre")).rows.map((fila) => fila.nombre);
+
+const candadosTomados = async (pg: PostgresDePrueba) =>
+  (await pg.conexion.query("SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory'")).rows[0]?.n;
+
+// --- Nombres y orden (sin base) ---
+
+test("las migraciones del repositorio tienen nombres válidos y empiezan en 001", async () => {
+  const ordenadas = ordenarMigraciones(await delRepositorio());
   assert.ok(ordenadas.length >= 1);
   assert.match(ordenadas[0]!, /^001_/);
 });
@@ -55,51 +56,48 @@ test("un nombre fuera de formato o un número repetido fallan antes de aplicar n
   assert.throws(() => ordenarMigraciones(["001_a.sql", "001_b.sql"]), /número 001/);
 });
 
-test("aplica solo las pendientes, en orden, cada una en su transacción con su registro", async () => {
-  const db = conexionFalsa(["001_a.sql"]);
-  const nuevas = await aplicarMigraciones(db.pool, ["002_b.sql", "001_a.sql", "003_c.sql"], leer);
-  assert.deepEqual(nuevas, ["002_b.sql", "003_c.sql"]);
-  assert.deepEqual(db.pasos, [
-    "lock",
-    "tabla",
-    "leer",
-    "BEGIN",
-    "-- sql de 002_b.sql",
-    "anotar 002_b.sql",
-    "COMMIT",
-    "BEGIN",
-    "-- sql de 003_c.sql",
-    "anotar 003_c.sql",
-    "COMMIT",
-    "unlock",
-  ]);
-  assert.equal(db.liberada(), 1);
-});
+// --- Contra Postgres ---
 
-test("con todo aplicado no hace nada (se puede correr en cada despliegue)", async () => {
-  const db = conexionFalsa(["001_a.sql"]);
-  assert.deepEqual(await aplicarMigraciones(db.pool, ["001_a.sql"], leer), []);
-  assert.ok(!db.pasos.includes("BEGIN"));
-});
+test("las migraciones del repositorio crean las tablas en una base vacía", () =>
+  conBaseVacia(async (pg) => {
+    const aplicadas = await aplicarMigraciones(pg.pool, await delRepositorio(), leerDelRepositorio);
+    assert.deepEqual(aplicadas, ["001_suscripciones_y_estado_aviso.sql"]);
+    assert.deepEqual(await tablas(pg), ["estado_aviso", "migraciones", "suscripciones"]);
+    assert.deepEqual(await anotadas(pg), aplicadas);
+    assert.equal(await candadosTomados(pg), 0); // soltó el candado
+  }));
 
-test("si una migración falla: ROLLBACK, no se anota, se detiene y suelta el candado", async () => {
-  const db = conexionFalsa([], "-- sql de 002_b.sql");
-  await assert.rejects(
-    aplicarMigraciones(db.pool, ["001_a.sql", "002_b.sql", "003_c.sql"], leer),
-    /Falló la migración 002_b\.sql: error de sintaxis/,
-  );
-  // 001 queda aplicada; 002 se deshace sin anotarse; 003 ni se intenta.
-  assert.deepEqual(db.pasos, [
-    "lock",
-    "tabla",
-    "leer",
-    "BEGIN",
-    "-- sql de 001_a.sql",
-    "anotar 001_a.sql",
-    "COMMIT",
-    "BEGIN",
-    "ROLLBACK",
-    "unlock",
-  ]);
-  assert.equal(db.liberada(), 1);
-});
+test("correrlas otra vez no hace nada (así pueden correr en cada despliegue)", () =>
+  conBaseVacia(async (pg) => {
+    await aplicarMigraciones(pg.pool, await delRepositorio(), leerDelRepositorio);
+    await pg.conexion.query("INSERT INTO suscripciones (endpoint, p256dh, auth) VALUES ('https://e', 'p', 'a')");
+
+    assert.deepEqual(await aplicarMigraciones(pg.pool, await delRepositorio(), leerDelRepositorio), []);
+    // Los datos siguen ahí y la fila de estado no se duplicó.
+    const { rows } = await pg.conexion.query(
+      "SELECT (SELECT count(*) FROM suscripciones)::int AS s, (SELECT count(*) FROM estado_aviso)::int AS e",
+    );
+    assert.deepEqual(rows[0], { s: 1, e: 1 });
+  }));
+
+test("una migración con error se deshace entera, no se anota y las siguientes no se intentan", () =>
+  conBaseVacia(async (pg) => {
+    const archivos: Record<string, string> = {
+      "001_a.sql": "CREATE TABLE a (x int);",
+      // La primera sentencia está bien; la segunda tiene un error de sintaxis.
+      "002_b.sql": "CREATE TABLE b (x int); SELEC mal_escrito;",
+      "003_c.sql": "CREATE TABLE c (x int);",
+    };
+    const leer = async (nombre: string) => archivos[nombre]!;
+
+    await assert.rejects(aplicarMigraciones(pg.pool, Object.keys(archivos), leer), /Falló la migración 002_b\.sql/);
+    // En Postgres hasta CREATE TABLE es parte de la transacción: la tabla b no quedó a medias.
+    assert.deepEqual(await tablas(pg), ["a", "migraciones"]);
+    assert.deepEqual(await anotadas(pg), ["001_a.sql"]);
+    assert.equal(await candadosTomados(pg), 0); // soltó el candado aunque falló
+
+    // Corregida, la siguiente corrida aplica solo lo que faltaba.
+    archivos["002_b.sql"] = "CREATE TABLE b (x int);";
+    assert.deepEqual(await aplicarMigraciones(pg.pool, Object.keys(archivos), leer), ["002_b.sql", "003_c.sql"]);
+    assert.deepEqual(await tablas(pg), ["a", "b", "c", "migraciones"]);
+  }));
