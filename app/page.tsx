@@ -18,6 +18,7 @@ import {
   NOTA_OLAS,
   PAGINA,
   PREGUNTA,
+  PRIVACIDAD,
 } from "../src/config/reglas.ts";
 import { CONTACTOS } from "../src/config/contactos.ts";
 import { Antiguedad, AvisoDiaAnterior } from "./antiguedad.tsx";
@@ -209,6 +210,9 @@ export default async function Pagina() {
           <p>{INSTRUCCIONES_INSTALAR}</p>
           <p>
             Datos: <a href="https://open-meteo.com/">Open-Meteo.com</a>
+          </p>
+          <p>
+            <a href="/privacidad">{PRIVACIDAD.titulo}</a>
           </p>
         </footer>
       </main>

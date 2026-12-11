@@ -324,3 +324,17 @@ footer {
   font-size: 1.25rem;
   font-weight: 700;
 }
+
+/* Página /privacidad: texto corrido, fácil de leer. */
+.privacidad h2 {
+  color: var(--azul);
+}
+
+.privacidad .actualizada {
+  color: var(--suave);
+  font-size: 1rem;
+}
+
+.privacidad li {
+  margin: 0.35rem 0;
+}
