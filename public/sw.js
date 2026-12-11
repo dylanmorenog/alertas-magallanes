@@ -127,3 +127,89 @@ async function cachePrimero(request) {
   if (respuesta.ok) await cache.put(request, respuesta.clone());
   return respuesta;
 }
+
+// ---------------------------------------------------------------------------------------
+// Alertas en el celular (push).
+//
+// El servidor manda un JSON {titulo, cuerpo, url} armado con los textos de reglas.ts.
+// Aquí solo hay un título de respaldo, por si llegara un aviso vacío o mal formado:
+// con userVisibleOnly prometimos mostrar siempre algo, y lo cumplimos.
+
+const TITULO_RESPALDO = "Alertas Magallanes";
+
+self.addEventListener("push", (event) => {
+  let datos = {};
+  try {
+    datos = event.data ? event.data.json() : {};
+  } catch {
+    // No era JSON: se muestra el aviso de respaldo.
+  }
+  const titulo = typeof datos.titulo === "string" && datos.titulo ? datos.titulo : TITULO_RESPALDO;
+  event.waitUntil(
+    self.registration.showNotification(titulo, {
+      body: typeof datos.cuerpo === "string" ? datos.cuerpo : "",
+      icon: "/iconos/icono-192.png",
+      lang: "es",
+      // Misma etiqueta: un aviso nuevo reemplaza al anterior en vez de apilarse...
+      tag: "alerta",
+      // ...pero vuelve a sonar y vibrar, porque es una alerta nueva.
+      renotify: true,
+      data: { url: urlPropia(datos.url) },
+    }),
+  );
+});
+
+// Tocar el aviso: abrir la página (o traer al frente una pestaña que ya la tenga abierta).
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = urlPropia(event.notification.data && event.notification.data.url);
+  event.waitUntil(
+    (async () => {
+      const abiertas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const misma = abiertas.find((cliente) => cliente.url === url);
+      if (misma) return misma.focus();
+      return self.clients.openWindow(url);
+    })(),
+  );
+});
+
+// El navegador puede renovar la suscripción por su cuenta (por ejemplo, si caducó). Si lo
+// hace, intentamos registrar la nueva y borrar la vieja. Es un "mejor esfuerzo": si falla,
+// la página vuelve a enviar la suscripción la próxima vez que se abra.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    (async () => {
+      const vieja = event.oldSubscription;
+      const nueva =
+        event.newSubscription ??
+        (vieja && vieja.options && vieja.options.applicationServerKey
+          ? await self.registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: vieja.options.applicationServerKey,
+            })
+          : null);
+      const enviar = (method, cuerpo) =>
+        fetch("/api/suscripciones", {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cuerpo),
+        });
+      if (nueva) await enviar("POST", nueva.toJSON());
+      if (vieja && (!nueva || vieja.endpoint !== nueva.endpoint)) {
+        await enviar("DELETE", { endpoint: vieja.endpoint });
+      }
+    })().catch(() => {}),
+  );
+});
+
+// Solo se abren direcciones de este mismo sitio: aunque alguien lograra mandar un aviso
+// con otra url, tocarlo nunca llevaría a una página ajena.
+function urlPropia(url) {
+  try {
+    const destino = new URL(typeof url === "string" ? url : "/", self.location.origin);
+    if (destino.origin === self.location.origin) return destino.href;
+  } catch {
+    // url inválida
+  }
+  return new URL("/", self.location.origin).href;
+}

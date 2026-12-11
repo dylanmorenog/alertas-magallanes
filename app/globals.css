@@ -324,3 +324,117 @@ footer {
   font-size: 1.25rem;
   font-weight: 700;
 }
+
+/* Tarjeta "Recibe la alerta en tu celular" (debajo del aviso legal). Azul como "Qué hacer"
+   porque es una acción; verde cuando ya están activadas; gris cuando no se puede hacer nada
+   desde aquí (bloqueadas o navegador sin soporte), para que no parezca un botón roto. */
+.alertas {
+  margin: 0 0 1rem;
+  border: 3px solid var(--azul);
+  border-radius: 0.75rem;
+  padding: 0 1rem 0.75rem;
+}
+
+.alertas h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0.25rem;
+  color: var(--azul);
+}
+
+.alertas p {
+  margin: 0.5rem 0;
+}
+
+.alertas ol {
+  margin: 0.5rem 0;
+  padding-left: 1.5rem;
+}
+
+.alertas-activadas {
+  border-color: #1e7b34;
+}
+
+.alertas-activadas h2 {
+  color: #1e7b34;
+}
+
+.alertas-palomita {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: #1e7b34;
+  color: #fff;
+  font-size: 1rem;
+}
+
+.alertas-gris {
+  border-color: #5f6368;
+}
+
+.alertas-gris h2 {
+  color: #3c4043;
+}
+
+/* Botones de al menos 52 px de alto: se tocan bien con el pulgar, incluso con guantes. */
+.boton-principal,
+.boton-secundario {
+  display: block;
+  width: 100%;
+  min-height: 3.25rem;
+  margin: 0.75rem 0 0.25rem;
+  border-radius: 0.75rem;
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.boton-principal {
+  border: 0;
+  background: var(--azul);
+  color: #fff;
+}
+
+/* Desactivar no debe invitar a tocarse por error: solo contorno. */
+.boton-secundario {
+  border: 2px solid var(--azul);
+  background: var(--fondo);
+  color: var(--azul);
+}
+
+.boton-principal:disabled,
+.boton-secundario:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.alertas-mensaje {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: #fdecea;
+  color: #8c1d18;
+  font-weight: 600;
+}
+
+.alertas-pie {
+  color: var(--suave);
+  font-size: 0.95rem;
+}
+
+/* Página /privacidad: texto corrido, fácil de leer. */
+.privacidad h2 {
+  color: var(--azul);
+}
+
+.privacidad .actualizada {
+  color: var(--suave);
+  font-size: 1rem;
+}
+
+.privacidad li {
+  margin: 0.35rem 0;
+}

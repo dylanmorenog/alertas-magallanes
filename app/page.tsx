@@ -18,9 +18,12 @@ import {
   NOTA_OLAS,
   PAGINA,
   PREGUNTA,
+  PRIVACIDAD,
 } from "../src/config/reglas.ts";
 import { CONTACTOS } from "../src/config/contactos.ts";
 import { Antiguedad, AvisoDiaAnterior } from "./antiguedad.tsx";
+import { AlertasCelular } from "./alertas-celular.tsx";
+import { llavePublicaValida } from "../src/lib/alertas-cliente.ts";
 
 // Regenerar la página cada 25 minutos (ISR). Next sirve la copia guardada y, cuando una
 // visita la encuentra vencida, le entrega la vieja y regenera por detrás. Un monitor
@@ -131,6 +134,9 @@ export default async function Pagina() {
   const general = respuestaGeneral(dias, hoy);
   // Consejos según las alertas de cualquiera de los días: prepararse antes sirve.
   const consejos = queHacer(dias);
+  // La llave pública VAPID viene del entorno (nunca del código). Sin ella, o mal copiada,
+  // no se muestra la tarjeta de alertas: la página sigue igual que antes.
+  const llavePublica = process.env.VAPID_PUBLIC_KEY;
 
   return (
     <>
@@ -153,6 +159,8 @@ export default async function Pagina() {
 
         {/* Arriba y con el color normal del texto: tiene que verse sin bajar. */}
         <p className="aviso-legal">{AVISO_LEGAL}</p>
+
+        {llavePublicaValida(llavePublica) && <AlertasCelular llavePublica={llavePublica} />}
 
         {consejos.principales.length > 0 && (
           <section className="que-hacer">
@@ -209,6 +217,9 @@ export default async function Pagina() {
           <p>{INSTRUCCIONES_INSTALAR}</p>
           <p>
             Datos: <a href="https://open-meteo.com/">Open-Meteo.com</a>
+          </p>
+          <p>
+            <a href="/privacidad">{PRIVACIDAD.titulo}</a>
           </p>
         </footer>
       </main>

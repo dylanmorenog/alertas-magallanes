@@ -11,6 +11,7 @@
 // desplegado, sin levantar nada y solo con el proyecto "produccion":
 //   BASE_URL=https://... npm run e2e
 
+import { createECDH } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 
 const PUERTO = 3200;
@@ -21,6 +22,13 @@ const BASE_URL = process.env.BASE_URL;
 // propósito: en producción debe ignorarse. Así las pruebas confirman que, aunque alguien
 // ponga la variable en Railway, el sitio muestra el pronóstico real (ver e2e/pagina.spec.ts).
 const ESCENARIO = "PRONOSTICO_DE_EJEMPLO=rojo";
+
+// Llave pública VAPID solo para pruebas: sin ella la tarjeta de alertas no aparece. Se
+// genera al vuelo (nunca se guarda en el repositorio) y la privada se descarta: en las
+// pruebas no se manda ningún aviso de verdad. Va en process.env para que los workers de
+// Playwright, que vuelven a cargar este archivo, usen la misma llave que los servidores.
+process.env.VAPID_PUBLIC_KEY_E2E ??= createECDH("prime256v1").generateKeys().toString("base64url");
+const LLAVE = { VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY_E2E };
 
 const celular = devices["Pixel 7"]; // un Android de gama media, como el de la mayoría en el pueblo
 
@@ -48,12 +56,14 @@ export default defineConfig({
         {
           command: `${ESCENARIO} npm run build && ${ESCENARIO} npx next start -p ${PUERTO}`,
           url: `http://localhost:${PUERTO}`,
+          env: LLAVE,
           timeout: 180_000,
           reuseExistingServer: false,
         },
         {
           command: `${ESCENARIO} npx next dev -p ${PUERTO_EJEMPLO}`,
           url: `http://localhost:${PUERTO_EJEMPLO}/mensaje`,
+          env: LLAVE,
           timeout: 180_000,
           reuseExistingServer: false,
         },

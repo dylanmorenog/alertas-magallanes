@@ -353,3 +353,69 @@ export const AVISO_PUSH = {
   // Va después del motivo de la página ("Olas muy fuertes; lo peor, hoy.").
   tocaParaVer: "Toca para ver qué hacer.",
 };
+
+// Tarjeta "Alertas en este celular" (debajo del aviso legal). Un texto por estado; ver el
+// mockup aprobado. Ninguno puede contener los textos que vigila UptimeRobot.
+export const ALERTAS_CELULAR = {
+  titulo: "Alertas en este celular",
+  explicacion: "Te avisamos con una notificación solo cuando venga mal tiempo fuerte (alerta roja). Nada más.",
+  activar: "Activar alertas en este celular",
+  activando: "Activando…",
+  puedesDesactivar: "Puedes desactivarlas cuando quieras.",
+  queGuardamos: "Qué guardamos",
+  activadas: "Alertas activadas en este celular",
+  activadasDetalle: "Te avisaremos cuando venga mal tiempo fuerte.",
+  desactivar: "Desactivar alertas",
+  desactivando: "Desactivando…",
+  bloqueadas: "Las notificaciones están bloqueadas",
+  bloqueadasDetalle: "Así no te pueden llegar las alertas. La página sigue funcionando igual.",
+  bloqueadasComo:
+    "Para activarlas: toca el candado junto a la dirección → Permisos → Notificaciones → Permitir. Luego vuelve a cargar la página.",
+  iphone: "En iPhone, primero instálala",
+  iphoneDetalle: "Apple solo deja recibir alertas si la página está en tu pantalla de inicio:",
+  iphonePasos: [
+    "Toca Compartir (el cuadro con la flecha).",
+    "Elige Agregar a inicio.",
+    "Ábrela desde ese ícono y toca Activar alertas.",
+  ],
+  iphoneVersion: "Necesita iOS 16.4 o más nuevo.",
+  noSoportado: "Este navegador no puede recibir alertas",
+  noSoportadoDetalle: "Pasa al abrir la página desde Facebook o Messenger. Ábrela en Chrome y actívalas ahí.",
+  // Si alguien cierra la pregunta del celular sin elegir: se puede volver a intentar.
+  sinRespuesta: "No elegiste «Permitir». Puedes intentarlo otra vez.",
+  error: "No se pudo completar. Revisa tu señal e intenta otra vez.",
+};
+
+// Página /privacidad (Google Play la exige). Lenguaje sencillo, sin términos legales.
+export const PRIVACIDAD = {
+  titulo: "Privacidad",
+  actualizada: "Última actualización: 10 de diciembre de 2026.",
+  intro:
+    "Alertas Magallanes es una página informativa sobre el mal tiempo en Sánchez Magallanes, Tabasco. Aquí explicamos qué datos guardamos y cómo borrarlos.",
+  sinAlertasTitulo: "Si solo ves la página",
+  sinAlertas:
+    "No guardamos nada tuyo. No pedimos nombre, teléfono, correo ni ubicación, no usamos cookies y no hay publicidad ni herramientas que sigan lo que haces.",
+  conAlertasTitulo: "Si activas las alertas",
+  conAlertas: "Para poder mandarte la notificación guardamos solo esto:",
+  guardamos: [
+    "La dirección de notificaciones de tu celular. La crea el servicio de notificaciones de Google, Apple o Mozilla y no dice quién eres.",
+    "Dos llaves que sirven para cifrar el aviso, para que solo tu celular pueda leerlo.",
+    "La fecha en que activaste las alertas.",
+  ],
+  paraQue:
+    "Lo usamos solo para mandarte el aviso cuando venga mal tiempo fuerte. No lo vendemos ni lo compartimos con nadie.",
+  bajaTitulo: "Cómo darte de baja",
+  baja: [
+    "En la página, toca «Desactivar alertas». Tus datos se borran en ese momento.",
+    "O quita el permiso de notificaciones en los ajustes del celular, o desinstala la app. En ese caso se borran la próxima vez que intentemos mandar un aviso, cuando el servicio de notificaciones nos diga que ya no existe la suscripción.",
+  ],
+  tecnicosTitulo: "Datos técnicos",
+  tecnicos:
+    "El servicio donde vive la página (Railway) puede guardar por un tiempo registros técnicos de las visitas, como la dirección IP, para funcionar y protegerse de ataques. Nosotros no los usamos para nada más.",
+  fuentesTitulo: "De dónde salen los datos del tiempo",
+  fuentes:
+    "El pronóstico viene de Open-Meteo y las mediciones del muelle, del Servicio Mareográfico Nacional (UNAM). Para consultarlos no mandamos ningún dato tuyo.",
+  contactoTitulo: "Contacto",
+  contacto: "Si tienes dudas o quieres que borremos tus datos, escríbenos a",
+  volver: "Volver a la página",
+};
