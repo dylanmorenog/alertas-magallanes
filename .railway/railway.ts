@@ -46,8 +46,8 @@ export default defineRailway(() => {
   // Es otro servicio, y no algo dentro de la página, para que un fallo aquí no la afecte y
   // para que la llave privada VAPID no esté en el servicio que recibe visitas.
   //
-  // Sus variables se ponen en el panel: DATABASE_URL, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY y
-  // MODO_AVISOS. Sin MODO_AVISOS=todos no le manda nada a la gente (ver src/lib/notificar.ts).
+  // Sus variables se ponen en el panel: DATABASE_URL, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
+  // SECRETO_REVALIDAR (el mismo que el de la página) y MODO_AVISOS. Sin MODO_AVISOS=todos no le manda nada a la gente (ver src/lib/notificar.ts).
   const notificar = service("notificar", {
     source: github("dylanmorenog/alertas-magallanes", { branch: "main", checkSuites: false }),
     // No necesita compilar la página (Node ejecuta TypeScript directo); solo se revisa la

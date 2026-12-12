@@ -11,7 +11,7 @@ import { correr, enviarAvisos, leerLlavesVapid, leerModo, type Modo } from "./no
 import { postgresMigrado, type PostgresDePrueba } from "./postgres-de-prueba.ts";
 import { evaluarPronostico, respuestaGeneral } from "./resumen.ts";
 import { textoVigiladoEn } from "./vigilados.ts";
-import { AVISO_PUSH, AVISO_PUSH_PRUEBA } from "../config/reglas.ts";
+import { AVISO_PUSH, AVISO_PUSH_PRUEBA, RESPUESTA_GENERAL } from "../config/reglas.ts";
 
 let pg: PostgresDePrueba;
 let db: Consultor;
@@ -52,13 +52,20 @@ function servicioFalso(fallas: Record<string, Error[]> = {}) {
 const hoy = "2026-12-12";
 const respuestaDe = (e: Escenario) => respuestaGeneral(evaluarPronostico(pronosticoDeEjemplo(e, hoy), hoy), hoy);
 
-async function corrida(modo: Modo, escenario: Escenario, servicio = servicioFalso(), hora = "12:00") {
+async function corrida(
+  modo: Modo,
+  escenario: Escenario,
+  servicio = servicioFalso(),
+  hora = "12:00",
+  actualizarPagina: (titulo: string) => Promise<void> = async () => {},
+) {
   const registro: string[] = [];
   const promesa = correr({
     modo,
     pool: { ...pg.pool, query: db.query },
     obtenerRespuesta: async () => respuestaDe(escenario),
     enviar: servicio.enviar,
+    actualizarPagina,
     ahora: new Date(`${hoy}T${hora}:00Z`),
     registrar: (linea) => registro.push(linea),
     esperas: [0, 0, 0],
@@ -189,6 +196,7 @@ test("si Open-Meteo falla, la corrida termina con error y no cambia nada", async
       pool: { ...pg.pool, query: db.query },
       obtenerRespuesta: () => Promise.reject(new Error("Open-Meteo respondió 502")),
       enviar: servicio.enviar,
+      actualizarPagina: async () => {},
       ahora: new Date(),
       registrar: () => {},
     }),
@@ -196,6 +204,34 @@ test("si Open-Meteo falla, la corrida termina con error y no cambia nada", async
   );
   assert.deepEqual(await leerEstado(), antes);
   assert.equal(servicio.intentos(), 0);
+});
+
+// --- La página antes del aviso ---
+
+test("primero se actualiza la página y después salen los avisos; sin aviso no se toca", async () => {
+  await guardar("a");
+  const servicio = servicioFalso();
+  const pasos: string[] = [];
+  const actualizar = async (titulo: string) => void pasos.push(`${titulo}, con ${servicio.intentos()} envíos`);
+  await corrida({ tipo: "todos" }, "rojo", servicio, "12:00", actualizar);
+  assert.deepEqual(pasos, [`${RESPUESTA_GENERAL.rojo}, con 0 envíos`]);
+  assert.equal(servicio.intentos(), 1);
+
+  await corrida({ tipo: "todos" }, "rojo", servicio, "12:15", actualizar); // sigue en rojo
+  await corrida({ tipo: "prueba", id: "1" }, "rojo", servicio, "12:30", actualizar);
+  assert.equal(pasos.length, 1);
+});
+
+test("si la página no se pudo actualizar, el aviso se manda igual y queda en el registro", async () => {
+  await guardar("a");
+  const servicio = servicioFalso();
+  const fallar = () => Promise.reject(new Error("/api/revalidar respondió 401"));
+  const registro = await corrida({ tipo: "todos" }, "rojo", servicio, "12:00", fallar);
+  assert.match(registro, /ATENCIÓN: no se pudo actualizar la página: \/api\/revalidar respondió 401/);
+  assert.deepEqual(servicio.nombres(), ["a"]);
+
+  // En pausa también se revisa, para descubrir un secreto mal puesto antes de la alerta.
+  assert.match(await corrida({ tipo: "pausa" }, "verde", servicio, "12:15", fallar), /ATENCIÓN/);
 });
 
 // --- Pausa y prueba ---

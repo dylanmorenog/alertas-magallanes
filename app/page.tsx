@@ -30,7 +30,8 @@ import { llavePublicaValida } from "../src/lib/alertas-cliente.ts";
 // externo (UptimeRobot, cada 5 minutos) visita la página para que esa "primera visita"
 // sea siempre la suya: así nadie ve una página de más de ~30 minutos (25 + 5).
 // La caché se queda: como mucho ~58 regeneraciones al día (~116 llamadas a Open-Meteo),
-// por más visitas que haya en un día de alerta.
+// por más visitas que haya en un día de alerta. Además, el cron de avisos pide actualizarla
+// justo antes de mandar una alerta (api/revalidar), para que las dos digan lo mismo.
 //
 // Si Open-Meteo falla al regenerar, Next sigue sirviendo la última versión buena. Por eso
 // aquí no atrapamos errores: una página de "sin datos" quedaría cacheada en lugar de la

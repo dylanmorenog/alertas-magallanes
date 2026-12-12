@@ -11,7 +11,7 @@
 // desplegado, sin levantar nada y solo con el proyecto "produccion":
 //   BASE_URL=https://... npm run e2e
 
-import { createECDH } from "node:crypto";
+import { createECDH, randomBytes } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 
 const PUERTO = 3200;
@@ -28,7 +28,12 @@ const ESCENARIO = "PRONOSTICO_DE_EJEMPLO=rojo";
 // pruebas no se manda ningún aviso de verdad. Va en process.env para que los workers de
 // Playwright, que vuelven a cargar este archivo, usen la misma llave que los servidores.
 process.env.VAPID_PUBLIC_KEY_E2E ??= createECDH("prime256v1").generateKeys().toString("base64url");
-const LLAVE = { VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY_E2E };
+// Lo mismo con el secreto de /api/revalidar.
+process.env.SECRETO_REVALIDAR_E2E ??= randomBytes(32).toString("hex");
+const VARIABLES = {
+  VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY_E2E,
+  SECRETO_REVALIDAR: process.env.SECRETO_REVALIDAR_E2E,
+};
 
 const celular = devices["Pixel 7"]; // un Android de gama media, como el de la mayoría en el pueblo
 
@@ -56,14 +61,14 @@ export default defineConfig({
         {
           command: `${ESCENARIO} npm run build && ${ESCENARIO} npx next start -p ${PUERTO}`,
           url: `http://localhost:${PUERTO}`,
-          env: LLAVE,
+          env: VARIABLES,
           timeout: 180_000,
           reuseExistingServer: false,
         },
         {
           command: `${ESCENARIO} npx next dev -p ${PUERTO_EJEMPLO}`,
           url: `http://localhost:${PUERTO_EJEMPLO}/mensaje`,
-          env: LLAVE,
+          env: VARIABLES,
           timeout: 180_000,
           reuseExistingServer: false,
         },

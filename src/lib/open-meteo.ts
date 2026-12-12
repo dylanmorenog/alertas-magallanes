@@ -18,6 +18,9 @@ const TIEMPO_MAXIMO_MS = 10_000;
 // Debe coincidir con `revalidate` de app/page.tsx (allí tiene que ir escrito como número;
 // una prueba revisa que coincidan). En los scripts de Node la opción `next` se ignora.
 export const SEGUNDOS_CACHE = 1500;
+// Nombre de esas entradas en la caché: permite pedir que se actualicen antes de tiempo
+// cuando se va a mandar un aviso (app/api/revalidar/route.ts).
+export const ETIQUETA_PRONOSTICO = "pronostico";
 
 export type Coordenadas = { latitud: number; longitud: number };
 
@@ -76,7 +79,7 @@ function construirUrl(
 async function pedirJson<T>(url: string): Promise<{ datos: T; fecha: Date | null }> {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
-    next: { revalidate: SEGUNDOS_CACHE },
+    next: { revalidate: SEGUNDOS_CACHE, tags: [ETIQUETA_PRONOSTICO] },
   });
   if (!res.ok) {
     throw new Error(`Open-Meteo respondió ${res.status}: ${await res.text()}`);

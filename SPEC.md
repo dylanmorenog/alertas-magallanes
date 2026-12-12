@@ -88,7 +88,8 @@ inundaciones), no quienes salen a pescar. Ver "Hallazgos con la comunidad".
    6 horas. "Posible mal tiempo" no avisa.
    Un cron (servicio `notificar`, cada 15 minutos) revisa el pronóstico. Si un celular
    está apagado, el aviso se descarta a las 6 horas. Las suscripciones vencidas (404 o
-   410) se borran. La variable `MODO_AVISOS` decide a quién se manda: sin valor, a nadie;
+   410) se borran. Antes de avisar, el cron hace que la página se actualice y espera a
+   que muestre la alerta; si no lo logra, avisa de todos modos. La variable `MODO_AVISOS` decide a quién se manda: sin valor, a nadie;
    `prueba:NÚMERO`, a una sola suscripción; `todos`, a todos.
 
 ## Más adelante

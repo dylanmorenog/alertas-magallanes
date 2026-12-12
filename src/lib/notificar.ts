@@ -9,6 +9,7 @@ import {
   borrarSuscripciones,
   buscarSuscripcion,
   conEstadoAviso,
+  describirError,
   leerEstadoAviso,
   listarSuscripciones,
   ultimasSuscripciones,
@@ -133,6 +134,8 @@ export type Corrida = {
   pool: Apartador & Consultor;
   obtenerRespuesta: () => Promise<RespuestaGeneral>; // la misma respuesta que la página
   enviar: Enviar;
+  // Que la página muestre ya esta respuesta (src/lib/revalidar.ts). Falla si no se logró.
+  actualizarPagina: (titulo: string) => Promise<void>;
   ahora: Date;
   registrar: (linea: string) => void;
   esperas?: number[];
@@ -146,6 +149,18 @@ const fechaLocal = new Intl.DateTimeFormat("es-MX", {
   dateStyle: "medium",
   timeStyle: "medium",
 });
+
+// Primero la página y después el aviso: quien lo toque debe encontrar la misma respuesta. Si
+// la página no se pudo actualizar, el aviso se manda igual: una página atrasada confunde,
+// pero una alerta que no llega es peor.
+async function intentarActualizar(c: Corrida, titulo: string): Promise<void> {
+  try {
+    await c.actualizarPagina(titulo);
+    c.registrar(`Página actualizada: muestra «${titulo}».`);
+  } catch (error) {
+    c.registrar(`ATENCIÓN: no se pudo actualizar la página: ${describirError(error)}`);
+  }
+}
 
 export async function correr(c: Corrida): Promise<void> {
   if (c.modo.tipo === "prueba") return probar(c, c.modo.id);
@@ -162,6 +177,8 @@ export async function correr(c: Corrida): Promise<void> {
     c.registrar(`EN PAUSA (MODO_AVISOS no es "todos"): no se manda nada. ${avisar ? "Avisaría" : "No avisaría"}: ${motivo}`);
     c.registrar(`Suscripciones: ${total}. Las últimas:`);
     for (const s of ultimas) c.registrar(`  número ${s.id} · ${fechaLocal.format(s.creadaEn)} · ${s.servicio}`);
+    // También en pausa, para descubrir aquí un secreto mal puesto y no el día de la alerta.
+    await intentarActualizar(c, respuesta.titulo);
     return;
   }
 
@@ -170,6 +187,7 @@ export async function correr(c: Corrida): Promise<void> {
     const decision = decidirAviso(estado, situacion, c.ahora);
     if (!decision.avisar) return { estado: decision.estado, resultado: `No se avisa: ${decision.motivo}` };
 
+    await intentarActualizar(c, respuesta.titulo);
     const resultado = await enviarAvisos(await listarSuscripciones(db), contenidoAviso(respuesta), c.enviar, c.esperas);
     for (const fallo of resultado.fallidos) c.registrar(`Falló un envío: ${fallo}`);
     // Si no le llegó a nadie por un problema nuestro o del servicio, no cuenta como avisado:
