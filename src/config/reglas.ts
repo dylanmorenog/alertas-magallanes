@@ -354,6 +354,18 @@ export const AVISO_PUSH = {
   tocaParaVer: "Toca para ver qué hacer.",
 };
 
+// Aviso de prueba (MODO_AVISOS=prueba:ID, ver src/lib/notificar.ts). Tiene que notarse a la
+// primera que no es una alerta, por si lo ve alguien más en ese celular.
+export const AVISO_PUSH_PRUEBA = {
+  titulo: "Prueba de Alertas Magallanes",
+  cuerpo: "Es solo una prueba en este celular. Así te van a llegar las alertas.",
+};
+
+// Cuánto guarda el servicio de notificaciones un aviso que no pudo entregar (celular
+// apagado o sin señal). Pasado ese tiempo lo descarta: una alerta de ayer que llega hoy
+// confunde más de lo que ayuda.
+export const HORAS_VIDA_AVISO = 6;
+
 // Tarjeta "Alertas en este celular" (debajo del aviso legal). Un texto por estado; ver el
 // mockup aprobado. Ninguno puede contener los textos que vigila UptimeRobot.
 export const ALERTAS_CELULAR = {

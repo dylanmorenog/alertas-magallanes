@@ -42,9 +42,29 @@ export default defineRailway(() => {
     preDeploy: "npm run db:migrar",
   });
 
+  // Avisos push (scripts/notificar.ts): corre cada 15 minutos, revisa el pronóstico y termina.
+  // Es otro servicio, y no algo dentro de la página, para que un fallo aquí no la afecte y
+  // para que la llave privada VAPID no esté en el servicio que recibe visitas.
+  //
+  // Sus variables se ponen en el panel: DATABASE_URL, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY y
+  // MODO_AVISOS. Sin MODO_AVISOS=todos no le manda nada a la gente (ver src/lib/notificar.ts).
+  const notificar = service("notificar", {
+    source: github("dylanmorenog/alertas-magallanes", { branch: "main", checkSuites: false }),
+    // No necesita compilar la página (Node ejecuta TypeScript directo); solo se revisa la
+    // sintaxis. Sin declararlo, Railway correría `npm run build` en cada despliegue.
+    build: { buildCommand: "node --check scripts/notificar.ts", buildEnvironment: "V3", builder: "RAILPACK" },
+    start: "npm run notificar",
+    replicas: { iad: 1 },
+    deploy: {
+      cronSchedule: "*/15 * * * *", // en UTC, pero cada 15 minutos da lo mismo
+      // Si una corrida falla, no se reinicia: la siguiente ya viene en 15 minutos.
+      restartPolicyType: "NEVER",
+    },
+  });
+
   return project("balanced-enjoyment", {
     // Las variables del servicio las sigue administrando el panel, no este archivo.
     variables: { managed: false },
-    resources: [alertasMagallanes, baseDeDatos],
+    resources: [alertasMagallanes, notificar, baseDeDatos],
   });
 });

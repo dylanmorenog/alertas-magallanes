@@ -9,6 +9,7 @@ import {
   borrarSuscripcion,
   borrarSuscripciones,
   conEstadoAviso,
+  describirError,
   estadoDesdeFila,
   guardarSuscripcion,
   listarSuscripciones,
@@ -186,4 +187,9 @@ test("si hasta el ROLLBACK falla (conexión caída), sale el error original y la
     /falló el envío/,
   );
   assert.equal(falsa.liberada(), 1);
+});
+
+test("un error de conexión con el mensaje vacío se describe con su código", () => {
+  assert.equal(describirError(new Error("algo falló")), "algo falló");
+  assert.equal(describirError(Object.assign(new AggregateError([]), { code: "ECONNREFUSED" })), "ECONNREFUSED");
 });

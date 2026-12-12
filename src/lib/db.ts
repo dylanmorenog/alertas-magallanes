@@ -45,6 +45,13 @@ export async function cerrarPool(): Promise<void> {
   global.poolAlertas = undefined;
 }
 
+// Para el registro de los scripts. Si la base no contesta, Node puede dar un error con el
+// mensaje vacío y solo un código (ECONNREFUSED): sin esto, el registro saldría en blanco.
+export function describirError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  return error.message || (error as NodeJS.ErrnoException).code || error.name;
+}
+
 // --- Suscripciones ---
 
 export type Suscripcion = { endpoint: string; p256dh: string; auth: string };
@@ -83,6 +90,36 @@ export async function listarSuscripciones(db: Consultor): Promise<Suscripcion[]>
   }));
 }
 
+// Para el modo de prueba: una sola, por su número.
+export async function buscarSuscripcion(db: Consultor, id: string): Promise<Suscripcion | null> {
+  const { rows } = await db.query("SELECT endpoint, p256dh, auth FROM suscripciones WHERE id = $1", [id]);
+  const fila = rows[0];
+  if (fila === undefined) return null;
+  return { endpoint: String(fila.endpoint), p256dh: String(fila.p256dh), auth: String(fila.auth) };
+}
+
+// Para reconocer la propia en el registro del cron: el número, cuándo se activó y de qué
+// servicio es. No incluye el endpoint: quien lo tiene puede identificar esa suscripción.
+export type ResumenSuscripcion = { id: string; servicio: string; creadaEn: Date };
+
+export async function ultimasSuscripciones(
+  db: Consultor,
+  limite: number,
+): Promise<{ total: number; ultimas: ResumenSuscripcion[] }> {
+  const { rows } = await db.query(
+    "SELECT id, endpoint, creada_en, count(*) OVER () AS total FROM suscripciones ORDER BY id DESC LIMIT $1",
+    [limite],
+  );
+  return {
+    total: Number(rows[0]?.total ?? 0),
+    ultimas: rows.map((fila) => ({
+      id: String(fila.id),
+      servicio: new URL(String(fila.endpoint)).hostname,
+      creadaEn: fila.creada_en as Date,
+    })),
+  };
+}
+
 // --- Estado de los avisos ---
 
 // pg devuelve `timestamptz` como Date y `NULL` como null. Si la fila no existe (no debería:
@@ -95,6 +132,12 @@ export function estadoDesdeFila(fila: Record<string, unknown> | undefined): Esta
     salioDeRojoEn: fecha(fila.salio_de_rojo_en),
     ultimoAvisoEn: fecha(fila.ultimo_aviso_en),
   };
+}
+
+// Solo lo lee, sin bloquear ni cambiar nada: para el modo en pausa.
+export async function leerEstadoAviso(db: Consultor): Promise<EstadoAviso> {
+  const { rows } = await db.query("SELECT en_rojo, salio_de_rojo_en, ultimo_aviso_en FROM estado_aviso WHERE id = 1");
+  return estadoDesdeFila(rows[0]);
 }
 
 // Lee el estado, deja que `decidir` haga su trabajo (incluido mandar los avisos) y guarda

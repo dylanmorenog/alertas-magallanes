@@ -16,7 +16,8 @@
     "test": "node --test",
     "e2e": "playwright test",
     "backtesting": "node scripts/backtesting.ts",
-    "db:migrar": "node scripts/migrar.ts"
+    "db:migrar": "node scripts/migrar.ts",
+    "notificar": "node scripts/notificar.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
@@ -25,6 +26,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
     "geist": "^1.9.2",
     "railway": "3.16.0",
     "typescript": "^7.0.2"
@@ -33,6 +35,7 @@
     "next": "^16.4.5",
     "pg": "^8.23.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "web-push": "^4.0.0"
   }
 }

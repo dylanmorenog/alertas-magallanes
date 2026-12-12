@@ -6,7 +6,7 @@
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { cerrarPool, obtenerPool } from "../src/lib/db.ts";
+import { cerrarPool, describirError, obtenerPool } from "../src/lib/db.ts";
 import { aplicarMigraciones } from "../src/lib/migraciones.ts";
 
 const CARPETA = join(import.meta.dirname, "..", "db", "migraciones");
@@ -17,7 +17,7 @@ try {
   );
   console.log(nuevas.length === 0 ? "Migraciones: nada pendiente." : `Migraciones aplicadas: ${nuevas.join(", ")}`);
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  console.error(describirError(error));
   process.exitCode = 1;
 } finally {
   await cerrarPool();

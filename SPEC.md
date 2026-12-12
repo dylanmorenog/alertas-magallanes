@@ -83,6 +83,13 @@ inundaciones), no quienes salen a pescar. Ver "Hallazgos con la comunidad".
    No predecir suspensión de clases.
 7. Aviso visible de que es informativo y no sustituye a Protección Civil ni a
    Capitanía de Puerto.
+8. Notificaciones push (opcionales, sin cuenta): un aviso cuando la respuesta pasa a
+   "Sí, viene mal tiempo". No se repite mientras siga en rojo ni si vuelve en menos de
+   6 horas. "Posible mal tiempo" no avisa.
+   Un cron (servicio `notificar`, cada 15 minutos) revisa el pronóstico. Si un celular
+   está apagado, el aviso se descarta a las 6 horas. Las suscripciones vencidas (404 o
+   410) se borran. La variable `MODO_AVISOS` decide a quién se manda: sin valor, a nadie;
+   `prueba:NÚMERO`, a una sola suscripción; `todos`, a todos.
 
 ## Más adelante
 - Validar los umbrales de lluvia (sobre todo los de 3 días) con la API
@@ -97,7 +104,8 @@ inundaciones), no quienes salen a pescar. Ver "Hallazgos con la comunidad".
 - Guardar el historial de pronósticos en la base de datos: **pospuesto** (6 nov 2026).
   Open-Meteo ya archiva sus pronósticos (Previous Runs API), así que lo que mostró la app
   se puede reconstruir cuando haga falta, como en la parte 2 del backtesting, sin
-  mantener una base de datos ni un cron. Por eso PostgreSQL y Prisma siguen sin usarse.
+  mantener una base de datos ni un cron. (Desde diciembre de 2026 sí hay PostgreSQL y un
+  cron, pero solo para las notificaciones; Prisma sigue sin usarse.)
   Límites de la reconstrucción, por si se retoma: no hay olas archivadas; solo existe
   desde enero de 2024 y por hora (los días se arman sumando horas); `best_match` cambia
   de modelos con el tiempo; y no reproduce la hora exacta en que la página se regeneró.
