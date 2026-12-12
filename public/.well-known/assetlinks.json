@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "mx.alertasmagallanes.app",
+      "sha256_cert_fingerprints": [
+        "40:E6:AE:80:B0:1C:5A:A2:76:59:1D:2F:3C:F2:8B:C2:72:96:1E:CE:8F:6A:7A:B5:DC:7C:D7:8C:7F:49:AD:FA",
+        "C3:C3:6D:7D:57:EC:2B:E9:CC:C8:34:E3:E8:CF:D6:3C:69:C0:65:C0:77:C9:D3:8C:C2:CB:7D:54:26:35:80:06"
+      ]
+    }
+  }
+]

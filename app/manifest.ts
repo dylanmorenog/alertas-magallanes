@@ -20,6 +20,9 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/iconos/icono-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/iconos/icono-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
       { src: "/iconos/icono-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      // Silueta blanca sobre fondo transparente para la barra de notificaciones de Android.
+      // Bubblewrap la toma de aquí al crear la app (TWA). Ver scripts/generar-iconos.ts.
+      { src: "/iconos/icono-monocromo.png", sizes: "512x512", type: "image/png", purpose: "monochrome" },
     ],
   };
 }
