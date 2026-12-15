@@ -19,6 +19,7 @@ import {
   PAGINA,
   PREGUNTA,
   PRIVACIDAD,
+  FUENTES_Y_AVISO,
 } from "../src/config/reglas.ts";
 import { CONTACTOS } from "../src/config/contactos.ts";
 import { Antiguedad, AvisoDiaAnterior } from "./antiguedad.tsx";
@@ -207,6 +208,21 @@ export default async function Pagina() {
                 ) : (
                   <strong>{contacto.numero}</strong>
                 )}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* En el HTML del servidor, sin JavaScript: el revisor de Google Play puede no
+            ejecutarlo. Al final para no empujar hacia abajo la respuesta; arriba ya está el
+            aviso legal corto. */}
+        <section className="fuentes" id={FUENTES_Y_AVISO.id}>
+          <h2>{FUENTES_Y_AVISO.titulo}</h2>
+          <p>{FUENTES_Y_AVISO.independiente}</p>
+          <ul>
+            {FUENTES_Y_AVISO.fuentes.map((fuente) => (
+              <li key={fuente.url}>
+                {fuente.para} <a href={fuente.url}>{fuente.nombre}</a>
               </li>
             ))}
           </ul>

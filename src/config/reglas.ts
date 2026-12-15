@@ -398,6 +398,30 @@ export const ALERTAS_CELULAR = {
   error: "No se pudo completar. Revisa tu señal e intenta otra vez.",
 };
 
+// Sección "Fuentes y aviso" de la página principal. Google Play rechazó la app por
+// "afirmaciones engañosas": pide enlazar las fuentes oficiales y aclarar que no somos una
+// entidad de gobierno. /privacidad enlaza aquí con `#${FUENTES_Y_AVISO.id}`.
+// Ningún texto puede contener los que vigila UptimeRobot (una prueba lo revisa).
+export const FUENTES_Y_AVISO = {
+  id: "fuentes",
+  titulo: "Fuentes y aviso",
+  independiente:
+    "Alertas Magallanes es un proyecto independiente. No está afiliada ni representa a ninguna entidad de gobierno, a la UNAM, al Servicio Meteorológico Nacional, a Protección Civil ni a Capitanía de Puerto. No sustituye sus avisos oficiales.",
+  fuentes: [
+    { para: "Pronóstico del tiempo y del mar:", nombre: "Open-Meteo", url: "https://open-meteo.com" },
+    {
+      para: "Mediciones del muelle:",
+      nombre: "estación 37 de la UNAM",
+      url: "https://www.mareografico.unam.mx/estaciones/?estacion=37",
+    },
+    {
+      para: "Avisos oficiales:",
+      nombre: "Servicio Meteorológico Nacional (SMN)",
+      url: "https://smn.conagua.gob.mx",
+    },
+  ],
+};
+
 // Página /privacidad (Google Play la exige). Lenguaje sencillo, sin términos legales.
 export const PRIVACIDAD = {
   titulo: "Privacidad",

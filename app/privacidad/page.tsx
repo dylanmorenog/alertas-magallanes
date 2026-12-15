@@ -3,7 +3,7 @@
 // Los textos viven en reglas.ts (PRIVACIDAD).
 
 import type { Metadata } from "next";
-import { COMPARTIR, PRIVACIDAD } from "../../src/config/reglas.ts";
+import { COMPARTIR, FUENTES_Y_AVISO, PRIVACIDAD } from "../../src/config/reglas.ts";
 import { CORREO_CONTACTO } from "../../src/config/sitio.ts";
 
 export const metadata: Metadata = {
@@ -47,9 +47,15 @@ export default function Privacidad() {
         {PRIVACIDAD.contacto} <a href={`mailto:${CORREO_CONTACTO}`}>{CORREO_CONTACTO}</a>.
       </p>
 
-      <p>
-        <a href="/">{PRIVACIDAD.volver}</a>
-      </p>
+      {/* Pie: lo que Google Play pidió ver (fuentes y que no somos gobierno) y el regreso. */}
+      <footer>
+        <p>
+          <a href={`/#${FUENTES_Y_AVISO.id}`}>{FUENTES_Y_AVISO.titulo}</a>
+        </p>
+        <p>
+          <a href="/">{PRIVACIDAD.volver}</a>
+        </p>
+      </footer>
     </main>
   );
 }

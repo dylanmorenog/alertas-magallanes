@@ -425,6 +425,17 @@ footer {
   font-size: 0.95rem;
 }
 
+/* "Fuentes y aviso": texto normal, sin color de alerta. Los enlaces se cortan si no caben:
+   en un celular angosto, "Servicio Meteorológico Nacional (SMN)" no debe salirse. */
+.fuentes ul {
+  padding-left: 1.25rem;
+}
+
+.fuentes li {
+  margin: 0.35rem 0;
+  overflow-wrap: anywhere;
+}
+
 /* Página /privacidad: texto corrido, fácil de leer. */
 .privacidad h2 {
   color: var(--azul);
