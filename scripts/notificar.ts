@@ -7,7 +7,7 @@
 
 import { sendNotification } from "web-push";
 import { cerrarPool, describirError, obtenerPool } from "../src/lib/db.ts";
-import { correr, leerLlavesVapid, leerModo } from "../src/lib/notificar.ts";
+import { correr, leerLlavesVapid, leerModo, revisarVariables } from "../src/lib/notificar.ts";
 import { obtenerPronostico } from "../src/lib/open-meteo.ts";
 import { evaluarPronostico, respuestaGeneral } from "../src/lib/resumen.ts";
 import { actualizarPagina } from "../src/lib/revalidar.ts";
@@ -24,6 +24,7 @@ setTimeout(() => {
 }, 12 * 60_000).unref();
 
 try {
+  revisarVariables(process.env);
   const modo = leerModo(process.env.MODO_AVISOS);
   const llaves = leerLlavesVapid(process.env);
   const ahora = new Date();

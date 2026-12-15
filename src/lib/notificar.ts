@@ -48,6 +48,20 @@ export function describirModo(modo: Modo): string {
   return modo.tipo === "prueba" ? `prueba:${modo.id}` : modo.tipo;
 }
 
+// Las variables sin las que no se puede mandar nada. Se revisan todas juntas antes de empezar:
+// si faltan varias (por ejemplo, se pegaron en otro servicio), el registro las nombra todas
+// de una vez. SECRETO_REVALIDAR y MODO_AVISOS no están aquí a propósito: sin secreto el aviso
+// sale igual (solo no se actualiza la página) y sin modo es pausa.
+export const VARIABLES_NECESARIAS = ["DATABASE_URL", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"] as const;
+
+export function revisarVariables(env: Record<string, string | undefined>): void {
+  const faltan = VARIABLES_NECESARIAS.filter((nombre) => !env[nombre]?.trim());
+  if (faltan.length === 0) return;
+  // RAILWAY_SERVICE_NAME lo pone Railway: dice en qué servicio hay que agregarlas.
+  const servicio = env.RAILWAY_SERVICE_NAME ? ` del servicio «${env.RAILWAY_SERVICE_NAME}»` : "";
+  throw new Error(`Faltan variables${servicio}: ${faltan.join(", ")}. No se mandó nada.`);
+}
+
 export type LlavesVapid = { publicKey: string; privateKey: string };
 
 // Revisa las llaves antes de usarlas. Si no fueran pareja, el servicio de notificaciones
@@ -56,9 +70,11 @@ export type LlavesVapid = { publicKey: string; privateKey: string };
 export function leerLlavesVapid(env: Record<string, string | undefined>): LlavesVapid {
   const publicKey = env.VAPID_PUBLIC_KEY?.trim();
   const privateKey = env.VAPID_PRIVATE_KEY?.trim();
-  if (!llavePublicaValida(publicKey)) throw new Error("VAPID_PUBLIC_KEY falta o está mal copiada.");
-  if (!privateKey || !/^[A-Za-z0-9_-]{43}$/.test(privateKey)) {
-    throw new Error("VAPID_PRIVATE_KEY falta o está mal copiada.");
+  if (!publicKey) throw new Error("Falta VAPID_PUBLIC_KEY.");
+  if (!privateKey) throw new Error("Falta VAPID_PRIVATE_KEY.");
+  if (!llavePublicaValida(publicKey)) throw new Error("VAPID_PUBLIC_KEY está mal copiada (no es una llave pública VAPID).");
+  if (!/^[A-Za-z0-9_-]{43}$/.test(privateKey)) {
+    throw new Error("VAPID_PRIVATE_KEY está mal copiada (no es una llave privada VAPID).");
   }
   const curva = createECDH("prime256v1");
   curva.setPrivateKey(Buffer.from(privateKey, "base64url"));

@@ -7,7 +7,7 @@ import { createECDH } from "node:crypto";
 import type { ContenidoAviso } from "./avisos.ts";
 import { estadoDesdeFila, guardarSuscripcion, listarSuscripciones, type Consultor, type Suscripcion } from "./db.ts";
 import { pronosticoDeEjemplo, type Escenario } from "./ejemplos.ts";
-import { correr, describirModo, enviarAvisos, leerLlavesVapid, leerModo, type Modo } from "./notificar.ts";
+import { correr, describirModo, enviarAvisos, leerLlavesVapid, leerModo, revisarVariables, type Modo } from "./notificar.ts";
 import { postgresMigrado, type PostgresDePrueba } from "./postgres-de-prueba.ts";
 import { evaluarPronostico, respuestaGeneral } from "./resumen.ts";
 import { textoVigiladoEn } from "./vigilados.ts";
@@ -102,10 +102,21 @@ test("llaves VAPID: acepta un par correcto; rechaza las que faltan, están corta
   const a = par();
   const b = par();
   assert.deepEqual(leerLlavesVapid(a), { publicKey: a.VAPID_PUBLIC_KEY, privateKey: a.VAPID_PRIVATE_KEY });
-  assert.throws(() => leerLlavesVapid({}), /VAPID_PUBLIC_KEY falta/);
-  assert.throws(() => leerLlavesVapid({ ...a, VAPID_PRIVATE_KEY: undefined }), /VAPID_PRIVATE_KEY falta/);
-  assert.throws(() => leerLlavesVapid({ ...a, VAPID_PRIVATE_KEY: a.VAPID_PRIVATE_KEY.slice(1) }), /VAPID_PRIVATE_KEY falta/);
+  assert.throws(() => leerLlavesVapid({}), /Falta VAPID_PUBLIC_KEY/);
+  assert.throws(() => leerLlavesVapid({ ...a, VAPID_PRIVATE_KEY: undefined }), /Falta VAPID_PRIVATE_KEY/);
+  assert.throws(() => leerLlavesVapid({ ...a, VAPID_PUBLIC_KEY: "abc" }), /VAPID_PUBLIC_KEY está mal copiada/);
+  assert.throws(() => leerLlavesVapid({ ...a, VAPID_PRIVATE_KEY: a.VAPID_PRIVATE_KEY.slice(1) }), /VAPID_PRIVATE_KEY está mal copiada/);
   assert.throws(() => leerLlavesVapid({ ...a, VAPID_PRIVATE_KEY: b.VAPID_PRIVATE_KEY }), /no son del mismo par/);
+});
+
+test("si faltan variables, las nombra todas de una vez y dice en qué servicio", () => {
+  // Así se veía el servicio notificar en Railway: solo las variables que pone Railway.
+  assert.throws(
+    () => revisarVariables({ RAILWAY_SERVICE_NAME: "notificar" }),
+    /^Error: Faltan variables del servicio «notificar»: DATABASE_URL, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY\. No se mandó nada\.$/,
+  );
+  assert.throws(() => revisarVariables({ DATABASE_URL: "x", VAPID_PUBLIC_KEY: " ", VAPID_PRIVATE_KEY: "y" }), /: VAPID_PUBLIC_KEY\./);
+  revisarVariables({ DATABASE_URL: "x", VAPID_PUBLIC_KEY: "y", VAPID_PRIVATE_KEY: "z" }); // sin MODO ni secreto: no es error
 });
 
 // --- Envío ---
