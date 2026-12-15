@@ -15,7 +15,8 @@ const BYTES_MAXIMOS = 4096;
 // cron manda una petición a cada endpoint guardado: si se aceptara cualquier dirección,
 // alguien podría registrar una interna (por ejemplo, la de la base de datos en la red de
 // Railway) y usar nuestro servidor para llegar a ella (SSRF).
-const SERVICIOS_PUSH = [
+// Si se agrega uno, /privacidad debe nombrar a su empresa (una prueba lo revisa).
+export const SERVICIOS_PUSH = [
   "fcm.googleapis.com", // Chrome y Android (también la app de Google Play)
   "push.apple.com", // Safari en iPhone y Mac (web.push.apple.com)
   "push.services.mozilla.com", // Firefox (updates.push.services.mozilla.com)

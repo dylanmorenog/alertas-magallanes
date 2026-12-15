@@ -425,7 +425,7 @@ export const FUENTES_Y_AVISO = {
 // Página /privacidad (Google Play la exige). Lenguaje sencillo, sin términos legales.
 export const PRIVACIDAD = {
   titulo: "Privacidad",
-  actualizada: "Última actualización: 10 de diciembre de 2026.",
+  actualizada: "Última actualización: 14 de diciembre de 2026.",
   intro:
     "Alertas Magallanes es una página informativa sobre el mal tiempo en Sánchez Magallanes, Tabasco. Aquí explicamos qué datos guardamos y cómo borrarlos.",
   sinAlertasTitulo: "Si solo ves la página",
@@ -434,12 +434,16 @@ export const PRIVACIDAD = {
   conAlertasTitulo: "Si activas las alertas",
   conAlertas: "Para poder mandarte la notificación guardamos solo esto:",
   guardamos: [
-    "La dirección de notificaciones de tu celular. La crea el servicio de notificaciones de Google, Apple o Mozilla y no dice quién eres.",
+    "La dirección de notificaciones de tu celular. La crea el servicio de notificaciones de tu navegador (de Google, Apple, Mozilla o Microsoft) y no dice quién eres.",
     "Dos llaves que sirven para cifrar el aviso, para que solo tu celular pueda leerlo.",
     "La fecha en que activaste las alertas.",
   ],
   paraQue:
     "Lo usamos solo para mandarte el aviso cuando venga mal tiempo fuerte. No lo vendemos ni lo compartimos con nadie.",
+  comoLlega:
+    "Para que llegue, el aviso pasa por ese mismo servicio de notificaciones, cifrado: solo tu celular puede leerlo.",
+  cuantoTiempo:
+    "Se guarda en una base de datos en Railway (el servicio donde vive la página) mientras tengas las alertas activadas.",
   bajaTitulo: "Cómo darte de baja",
   baja: [
     "En la página, toca «Desactivar alertas». Tus datos se borran en ese momento.",

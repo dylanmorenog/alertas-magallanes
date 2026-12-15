@@ -28,6 +28,8 @@ export default function Privacidad() {
         ))}
       </ul>
       <p>{PRIVACIDAD.paraQue}</p>
+      <p>{PRIVACIDAD.comoLlega}</p>
+      <p>{PRIVACIDAD.cuantoTiempo}</p>
 
       <h2>{PRIVACIDAD.bajaTitulo}</h2>
       <ul>
