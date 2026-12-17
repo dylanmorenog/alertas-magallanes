@@ -90,6 +90,12 @@ export async function listarSuscripciones(db: Consultor): Promise<Suscripcion[]>
   }));
 }
 
+// Cuántas hay, sin leer ninguna: para el registro de cada corrida del cron.
+export async function contarSuscripciones(db: Consultor): Promise<number> {
+  const { rows } = await db.query("SELECT count(*)::int AS total FROM suscripciones");
+  return Number(rows[0]?.total ?? 0);
+}
+
 // Para el modo de prueba: una sola, por su número.
 export async function buscarSuscripcion(db: Consultor, id: string): Promise<Suscripcion | null> {
   const { rows } = await db.query("SELECT endpoint, p256dh, auth FROM suscripciones WHERE id = $1", [id]);

@@ -9,6 +9,7 @@ import {
   borrarSuscripciones,
   buscarSuscripcion,
   conEstadoAviso,
+  contarSuscripciones,
   describirError,
   leerEstadoAviso,
   listarSuscripciones,
@@ -40,6 +41,11 @@ export function leerModo(valor: string | undefined): Modo {
   const id = /^prueba:([1-9]\d{0,17})$/.exec(modo)?.[1];
   if (id) return { tipo: "prueba", id };
   throw new Error(`MODO_AVISOS inválido: "${modo}". Debe ser pausa, prueba:NÚMERO o todos. No se mandó nada.`);
+}
+
+// El modo como se escribe en MODO_AVISOS, para el registro: pausa, prueba:N o todos.
+export function describirModo(modo: Modo): string {
+  return modo.tipo === "prueba" ? `prueba:${modo.id}` : modo.tipo;
 }
 
 export type LlavesVapid = { publicKey: string; privateKey: string };
@@ -163,6 +169,12 @@ async function intentarActualizar(c: Corrida, titulo: string): Promise<void> {
 }
 
 export async function correr(c: Corrida): Promise<void> {
+  // La primera línea de cada corrida, haya o no alerta: con qué modo arrancó y a cuántos les
+  // llegaría un aviso. Solo un número: ni endpoints ni llaves. Si el conteo falla, "?" y se
+  // sigue: esta línea es para leer el registro, no puede ser la razón de que falle la corrida.
+  const total = await contarSuscripciones(c.pool).then(String, () => "?");
+  c.registrar(`Modo: ${describirModo(c.modo)} · Suscripciones: ${total}`);
+
   if (c.modo.tipo === "prueba") return probar(c, c.modo.id);
 
   // Antes de tocar la base: si Open-Meteo falla, la corrida termina con error, el estado no

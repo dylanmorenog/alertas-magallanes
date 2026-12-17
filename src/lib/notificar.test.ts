@@ -7,7 +7,7 @@ import { createECDH } from "node:crypto";
 import type { ContenidoAviso } from "./avisos.ts";
 import { estadoDesdeFila, guardarSuscripcion, listarSuscripciones, type Consultor, type Suscripcion } from "./db.ts";
 import { pronosticoDeEjemplo, type Escenario } from "./ejemplos.ts";
-import { correr, enviarAvisos, leerLlavesVapid, leerModo, type Modo } from "./notificar.ts";
+import { correr, describirModo, enviarAvisos, leerLlavesVapid, leerModo, type Modo } from "./notificar.ts";
 import { postgresMigrado, type PostgresDePrueba } from "./postgres-de-prueba.ts";
 import { evaluarPronostico, respuestaGeneral } from "./resumen.ts";
 import { textoVigiladoEn } from "./vigilados.ts";
@@ -232,6 +232,56 @@ test("si la página no se pudo actualizar, el aviso se manda igual y queda en el
 
   // En pausa también se revisa, para descubrir un secreto mal puesto antes de la alerta.
   assert.match(await corrida({ tipo: "pausa" }, "verde", servicio, "12:15", fallar), /ATENCIÓN/);
+});
+
+// --- La primera línea del registro ---
+
+test("cada corrida empieza con el modo y cuántas suscripciones hay, aunque no haya rojo", async () => {
+  await guardar("a", "b", "c");
+  const primera = async (modo: Modo, escenario: Escenario) => (await corrida(modo, escenario)).split("\n")[0];
+  assert.equal(await primera({ tipo: "todos" }, "verde"), "Modo: todos · Suscripciones: 3");
+  assert.equal(await primera({ tipo: "pausa" }, "amarillo"), "Modo: pausa · Suscripciones: 3");
+  assert.equal(await primera({ tipo: "prueba", id: "2" }, "verde"), "Modo: prueba:2 · Suscripciones: 3");
+
+  await db.query("TRUNCATE suscripciones");
+  assert.equal(await primera({ tipo: "pausa" }, "verde"), "Modo: pausa · Suscripciones: 0");
+});
+
+test("el modo se escribe igual que en MODO_AVISOS", () => {
+  for (const valor of ["pausa", "todos", "prueba:12"]) assert.equal(describirModo(leerModo(valor)), valor);
+  assert.equal(describirModo(leerModo(undefined)), "pausa");
+});
+
+test("si el conteo falla, pone «?» y la corrida sigue normal", async () => {
+  await guardar("a");
+  const registro: string[] = [];
+  await correr({
+    modo: { tipo: "todos" },
+    // El conteo usa pool.query; el estado de los avisos, una conexión apartada (connect).
+    pool: { ...pg.pool, query: () => Promise.reject(new Error("connection terminated")) },
+    obtenerRespuesta: async () => respuestaDe("verde"),
+    enviar: servicioFalso().enviar,
+    actualizarPagina: async () => {},
+    ahora: new Date(`${hoy}T12:00:00Z`),
+    registrar: (linea) => registro.push(linea),
+  });
+  assert.equal(registro[0], "Modo: todos · Suscripciones: ?");
+  assert.match(registro.at(-1)!, /No se avisa: sin rojo/);
+});
+
+test("el registro nunca lleva endpoints, llaves ni la conexión a la base", async () => {
+  // Valores que no pueden aparecer por casualidad en un texto.
+  const secreta = { endpoint: "https://fcm.googleapis.com/fcm/send/ENDPOINT-SECRETO-9f3a", p256dh: "P256DH-SECRETA-7c1e", auth: "AUTH-SECRETA-4b2d" };
+  await guardarSuscripcion(db, secreta);
+  const registro = [
+    await corrida({ tipo: "pausa" }, "rojo"),
+    await corrida({ tipo: "todos" }, "rojo"),
+    await corrida({ tipo: "prueba", id: "1" }, "rojo"),
+  ].join("\n");
+  assert.match(registro, /PRUEBA enviada solo a la suscripción 1/); // sí se intentó mandar
+  for (const prohibido of ["ENDPOINT-SECRETO", "/fcm/send/", secreta.p256dh, secreta.auth, "postgres://"]) {
+    assert.ok(!registro.includes(prohibido), prohibido);
+  }
 });
 
 // --- Pausa y prueba ---
